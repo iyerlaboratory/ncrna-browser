@@ -1,0 +1,1657 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta charset="utf-8">
+<title>Zebrafish ncRNA Browser</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout concept: a search rail on the left, one gene's record on the right (location, genomic context track, sequence, other genomes).
+   Palette: cool paper neutrals, one steel-blue accent; gene classes keep their own hues so they stay readable on the track. */
+:root {
+  --bg: #F2F5F8; --surface: #FFFFFF; --surface2: #E9EEF3; --ink: #14212E; --muted: #55657A; --line: #D3DCE5;
+  --accent: #1B5FA8; --accent-ink: #FFFFFF; --accent-soft: #DCE9F7; --band: rgba(27,95,168,.10);
+  --c-lnc: #3B6FB6; --c-trna: #B2631A; --c-rrna: #7B5CA8; --c-snrna: #C23B4E; --c-snorna: #1E8A7A;
+  --c-mirna: #B08900; --c-other: #66768A; --c-pc: #E3C4D0; --c-pseudo: #BAC4D0;
+  --base-a: #1E8A4C; --base-c: #1B5FA8; --base-g: #B2631A; --base-t: #C23B4E;
+  --rg-fl: rgba(100,116,139,.20); --rg-ex: rgba(27,95,168,.28); --rg-ex2: rgba(27,95,168,.12); --rg-cds: rgba(178,99,26,.35);
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-head: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1621; --surface: #162130; --surface2: #1D2B3C; --ink: #E6EDF5; --muted: #9AAABD; --line: #2A3A4D;
+    --accent: #6FA8E8; --accent-ink: #0E1621; --accent-soft: #223A57; --band: rgba(111,168,232,.14);
+    --c-lnc: #78A8EA; --c-trna: #E39C58; --c-rrna: #B99DE3; --c-snrna: #F27E8E; --c-snorna: #4FC3B0;
+    --c-mirna: #E3BD3C; --c-other: #9CABBD; --c-pc: #B58C9E; --c-pseudo: #44546A;
+    --base-a: #5BCB8A; --base-c: #78A8EA; --base-g: #E39C58; --base-t: #F27E8E;
+    --rg-fl: rgba(154,170,189,.20); --rg-ex: rgba(111,168,232,.32); --rg-ex2: rgba(111,168,232,.14); --rg-cds: rgba(227,156,88,.38);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1621; --surface: #162130; --surface2: #1D2B3C; --ink: #E6EDF5; --muted: #9AAABD; --line: #2A3A4D;
+  --accent: #6FA8E8; --accent-ink: #0E1621; --accent-soft: #223A57; --band: rgba(111,168,232,.14);
+  --c-lnc: #78A8EA; --c-trna: #E39C58; --c-rrna: #B99DE3; --c-snrna: #F27E8E; --c-snorna: #4FC3B0;
+  --c-mirna: #E3BD3C; --c-other: #9CABBD; --c-pc: #B58C9E; --c-pseudo: #44546A;
+  --base-a: #5BCB8A; --base-c: #78A8EA; --base-g: #E39C58; --base-t: #F27E8E;
+  --rg-fl: rgba(154,170,189,.20); --rg-ex: rgba(111,168,232,.32); --rg-ex2: rgba(111,168,232,.14); --rg-cds: rgba(227,156,88,.38);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 15px; line-height: 1.5;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); }
+.wrap { max-width: 1480px; margin: 0 auto; }
+header.top { display: flex; flex-wrap: wrap; align-items: end; gap: 16px 32px; padding-block: 24px 20px; }
+header.top h1 { font-family: var(--font-head); font-size: 28px; font-weight: 600; margin: 0; letter-spacing: -.01em; line-height: 1.1; }
+header.top p { margin: 4px 0 0; color: var(--muted); font-size: 14px; max-width: 60ch; }
+.genomes { margin-left: auto; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.genomes label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+.seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; max-width: 100%; }
+.seg button { border: 0; background: transparent; padding: 8px 14px; font-weight: 500; border-right: 1px solid var(--line); white-space: nowrap; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.genomes .sub { font-size: 12.5px; color: var(--muted); font-family: var(--font-mono); }
+.shell { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; align-items: start; }
+.side { position: sticky; top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; min-width: 0; align-self: start; }
+.side .search { padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--line); }
+.side input[type=search] { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; display: inline-flex; gap: 6px; align-items: center; }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.chip .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.count { font-size: 12.5px; color: var(--muted); }
+.list { padding: 6px; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 4px 2px; font-size: 13px; color: var(--muted); }
+.pager button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 5px 12px; }
+.pager button:disabled { opacity: .4; cursor: default; }
+.item { display: block; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 8px 10px; }
+.item:hover { background: var(--surface2); }
+.item[aria-current="true"] { background: var(--accent-soft); }
+.item .nm { font-weight: 600; display: flex; gap: 8px; align-items: center; min-width: 0; }
+.item .nm span.t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .meta { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 17px; }
+.more { margin: 6px; width: calc(100% - 12px); padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+main { min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; min-width: 0; }
+.card h2 { font-family: var(--font-head); font-size: 17px; font-weight: 600; margin: 0 0 14px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.card h2 small { font-family: var(--font-ui); font-weight: 400; color: var(--muted); font-size: 13px; }
+.gene-head h2.name { font-size: 30px; margin: 0 0 4px; letter-spacing: -.01em; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-ui); font-size: 12.5px; font-weight: 600; padding: 2px 10px 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface2); }
+.desc { margin: 0 0 14px; color: var(--muted); }
+.links { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 12px; font-size: 13.5px; font-weight: 500; text-decoration: none; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { background: var(--surface2); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px 24px; margin: 0; }
+.kv div { min-width: 0; }
+.kv dt { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.kv dd { margin: 2px 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.mono { font-family: var(--font-mono); font-size: 13.5px; }
+.chrbar { position: relative; height: 10px; border-radius: 5px; background: var(--surface2); border: 1px solid var(--line); margin-top: 18px; }
+.chrbar .mark { position: absolute; top: -5px; width: 3px; min-width: 3px; height: 18px; background: var(--accent); border-radius: 2px; }
+.chrcap { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.tools .win { margin-left: auto; font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); }
+.tools .btn { padding: 4px 11px; }
+.trackbox { overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+svg.track text { font-family: var(--font-ui); fill: var(--ink); }
+svg.track .tick text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+svg.track .tick line { stroke: var(--line); }
+svg.track .g { cursor: pointer; }
+svg.track .g:hover rect.body { stroke: var(--ink); stroke-width: 1.5; }
+svg.track .sel rect.body { stroke: var(--ink); stroke-width: 2; }
+svg.track .arrow { stroke: rgba(255,255,255,.85); fill: none; stroke-width: 1.4; pointer-events: none; }
+.bt-lnc { fill: var(--c-lnc); } .bt-trna { fill: var(--c-trna); } .bt-rrna { fill: var(--c-rrna); } .bt-snrna { fill: var(--c-snrna); }
+.bt-snorna { fill: var(--c-snorna); } .bt-mirna { fill: var(--c-mirna); } .bt-other { fill: var(--c-other); } .bt-pc { fill: var(--c-pc); } .bt-pseudo { fill: var(--c-pseudo); }
+.dot.bt-lnc { background: var(--c-lnc); } .dot.bt-trna { background: var(--c-trna); } .dot.bt-rrna { background: var(--c-rrna); } .dot.bt-snrna { background: var(--c-snrna); }
+.dot.bt-snorna { background: var(--c-snorna); } .dot.bt-mirna { background: var(--c-mirna); } .dot.bt-other { background: var(--c-other); } .dot.bt-pc { background: var(--c-pc); } .dot.bt-pseudo { background: var(--c-pseudo); }
+.info { margin-top: 10px; font-size: 14px; min-height: 22px; color: var(--muted); }
+.info b { color: var(--ink); }
+.flank { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 14px 0; }
+.flank .box { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 14px; min-width: 0; }
+.flank .box h3 { margin: 0 0 2px; font-size: 12px; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; font-weight: 600; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; background: var(--surface2); position: sticky; top: 0; }
+tr:last-child td { border-bottom: 0; }
+tr.row { cursor: pointer; } tr.row:hover td { background: var(--surface2); }
+tr.me td { background: var(--accent-soft); }
+.seqtools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.seqtools select { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); max-width: 100%; }
+.seqtools label.chk { display: inline-flex; gap: 6px; align-items: center; font-size: 13.5px; }
+.stats { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--muted); margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+.stats b { color: var(--ink); font-weight: 600; }
+pre.seq { margin: 0; padding: 14px 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; max-height: 420px; overflow-y: auto;
+  font-family: var(--font-mono); font-size: 13px; line-height: 1.65; letter-spacing: .02em; }
+pre.seq .pos { color: var(--muted); display: inline-block; min-width: 7ch; text-align: right; margin-right: 1.4ch; user-select: none; }
+pre.seq.col i { font-style: normal; }
+pre.seq.col i.a { color: var(--base-a); } pre.seq.col i.c { color: var(--base-c); } pre.seq.col i.g { color: var(--base-g); } pre.seq.col i.t, pre.seq.col i.u { color: var(--base-t); }
+.exons { margin-top: 12px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.note { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+.empty { padding: 28px; text-align: center; color: var(--muted); }
+.status { color: var(--muted); padding: 10px 2px; }
+.ok { color: var(--base-a); font-weight: 600; } .warn { color: var(--base-g); font-weight: 600; }
+
+.gtools { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 12px; }
+.gtools label.chk { display: inline-flex; gap: 6px; align-items: center; font-size: 13.5px; }
+.gsum { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--muted); margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+.gsum b { color: var(--ink); font-weight: 600; }
+.gtrack { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); overflow: hidden; margin-bottom: 12px; }
+svg.gt text { font-family: var(--font-ui); fill: var(--muted); font-size: 11px; }
+svg.gt .tk { cursor: pointer; stroke-width: 2; }
+svg.gt .tk.u { stroke: var(--accent); } svg.gt .tk.m { stroke: var(--c-trna); }
+svg.gt .tk.on { stroke-width: 4; stroke: var(--ink); }
+svg.gt .ex { fill: var(--c-other); opacity: .85; }
+svg.gt line.ax { stroke: var(--line); }
+.gwrap { max-height: 420px; overflow: auto; }
+td.gs { font-family: var(--font-mono); font-size: 13px; letter-spacing: .03em; }
+td.gs .pam { color: var(--c-snrna); font-weight: 500; }
+tr.gsel td { background: var(--accent-soft); }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface2); }
+.tag.u { background: var(--accent-soft); border-color: var(--accent); }
+.tag.m { color: var(--c-trna); border-color: var(--c-trna); background: transparent; }
+.btn.sm { padding: 2px 8px; font-size: 12.5px; }
+.ortho td, .ortho th { white-space: normal; }
+
+.simbar { height: 10px; border-radius: 5px; background: var(--surface2); border: 1px solid var(--line); overflow: hidden; min-width: 120px; }
+.simbar i { display: block; height: 100%; background: var(--accent); }
+.simbar.cov i { background: var(--c-snorna); }
+.simgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 24px; margin-bottom: 8px; }
+.simgrid .v { font-size: 22px; font-family: var(--font-head); font-weight: 600; font-variant-numeric: tabular-nums; }
+.simgrid .l { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.tag.strong { background: var(--accent-soft); border-color: var(--accent); } .tag.weak { color: var(--c-trna); border-color: var(--c-trna); background: transparent; }
+
+.mtools { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 12px; }
+.mtools select { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+.mtools label.chk { display: inline-flex; gap: 6px; align-items: center; font-size: 13.5px; }
+.mowrap { max-height: 460px; overflow: auto; }
+td.mo { font-family: var(--font-mono); font-size: 13px; letter-spacing: .03em; }
+.tag.ok { background: var(--accent-soft); border-color: var(--accent); } .tag.bad { color: var(--c-snrna); border-color: var(--c-snrna); background: transparent; }
+svg.mt text { font-family: var(--font-ui); fill: var(--muted); font-size: 11px; }
+svg.mt .tk { cursor: pointer; stroke-width: 2; stroke: var(--accent); } svg.mt .tk.bad { stroke: var(--line); } svg.mt .tk.on { stroke: var(--ink); stroke-width: 4; }
+svg.mt .reg { opacity: .9; } svg.mt .reg.m { fill: var(--c-mirna); } svg.mt .reg.s { fill: var(--c-snrna); } svg.mt .reg.e { fill: var(--c-snorna); }
+svg.mt rect.tr { fill: var(--c-other); opacity: .55; }
+.mnote { color: var(--muted); font-size: 13.5px; margin: 0 0 12px; max-width: 90ch; }
+
+.badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; min-height: 0; }
+.badges:empty { display: none; }
+.tag.fam { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); cursor: pointer; }
+.tag.newg { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.tag.gone { color: var(--c-trna); border-color: var(--c-trna); background: transparent; }
+.newwrap { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; }
+.newwrap[hidden] { display: none; }
+.stbox { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); overflow: auto; max-height: 680px; }
+.stbox svg { display: block; margin: 0 auto; }
+svg.st .bb { stroke: var(--muted); stroke-width: 1.2; fill: none; opacity: .55; }
+svg.st .pr { stroke: var(--muted); stroke-width: 1.6; }
+svg.st .pr.gu { stroke-dasharray: 2 2; }
+svg.st .nd circle { fill: var(--surface); stroke: var(--muted); stroke-width: 1; }
+svg.st .nd text { fill: var(--ink); font-family: var(--font-mono); font-size: 9.5px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+svg.st .nd.mm circle { fill: var(--c-trna); stroke: var(--c-trna); } svg.st .nd.mm text { fill: var(--bg); font-weight: 600; }
+svg.st .nd.ins circle { fill: var(--accent); stroke: var(--accent); } svg.st .nd.ins text { fill: var(--accent-ink); font-weight: 600; }
+svg.st .nd.mat circle { stroke: var(--c-mirna); stroke-width: 3; }
+svg.st .nd.cA circle { fill: var(--base-a); } svg.st .nd.cC circle { fill: var(--base-c); } svg.st .nd.cG circle { fill: var(--base-g); } svg.st .nd.cU circle { fill: var(--base-t); }
+svg.st .nd[class*=" c"] text { fill: var(--bg); }
+svg.st .end { fill: var(--muted); font-size: 12px; font-weight: 600; font-family: var(--font-ui); text-anchor: middle; dominant-baseline: central; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--muted); vertical-align: -1px; margin-right: 6px; background: var(--surface); }
+.legend i.mm { background: var(--c-trna); border-color: var(--c-trna); } .legend i.ins { background: var(--accent); border-color: var(--accent); } .legend i.mat { border: 3px solid var(--c-mirna); }
+.cmpbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 12px; }
+.cmpbar .lbl { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; }
+.cmpsum { margin: 0 0 12px; font-size: 14px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tabs button { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 9px 16px; font-weight: 600; font-size: 14px; }
+.tabs button:hover { background: var(--surface2); }
+.tabs button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.tabs .sp { flex: 1; }
+#main[data-page="main"] .pg:not(.pg-main), #main[data-page="edit"] .pg:not(.pg-edit), #main[data-page="struct"] .pg:not(.pg-struct), #main[data-page="expr"] .pg:not(.pg-expr), #main[data-page="orth"] .pg:not(.pg-orth) { display: none !important; }
+#seqcard .rg.fl { background: var(--rg-fl); color: var(--muted); } #seqcard .rg.ex { background: var(--rg-ex); } #seqcard .rg.ex2 { background: var(--rg-ex2); } #seqcard .rg.bd { background: var(--rg-ex); } #seqcard .rg.in { color: var(--muted); }
+.rglegend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; margin: 0 0 8px; } .rglegend i { font-style: normal; border-radius: 3px; display: inline-block; width: 22px; height: 12px; vertical-align: -1px; }
+.flbox { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: -2px 0 12px; padding: 10px 12px; background: var(--surface2); border-radius: 8px; font-size: 13.5px; }
+.flbox label { display: inline-flex; gap: 6px; align-items: center; }
+.flbox select { padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+@media (max-width: 960px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .side { position: static; max-height: none; }
+  .genomes { margin-left: 0; }
+  .gene-head h2.name { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Zebrafish ncRNA Browser</h1>
+      <p>Non-coding RNA genes across three zebrafish assemblies: pick a genome, find a gene, then open its overview, gene-editing designs, secondary structure, expression or human orthologs.</p>
+    </div>
+    <div class="genomes">
+      <label id="gl">Genome</label>
+      <div class="seg" role="group" aria-labelledby="gl" id="genomeSeg"></div>
+      <div class="sub" id="genomeSub"></div>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="side" aria-label="Gene search">
+      <div class="search">
+        <input type="search" id="q" placeholder="Name, GeneID, ZFIN ID or description" aria-label="Search genes" autocomplete="off">
+        <div class="chips" id="chips"></div>
+        <label class="newwrap" id="newwrap" hidden><input type="checkbox" id="newonly"> <span id="newlbl"></span></label>
+        <div class="count" id="count" aria-live="polite"></div>
+      </div>
+      <div class="list" id="list"></div>
+    </aside>
+
+    <main id="main">
+      <div class="card status" id="loading">Loading annotation…</div>
+    </main>
+  </div>
+</div>
+
+<script>
+(function () {
+'use strict';
+var ASM = {
+  tu:  { key: 'tu',  name: 'GRCz12tu', sub: 'Tübingen · GCF_049306965.1 · RefSeq RS_2025_04' },
+  ab:  { key: 'ab',  name: 'GRCz13ab', sub: 'AB strain · GCF_052040795.2 · RefSeq RS_2026_08' },
+  z11: { key: 'z11', name: 'GRCz11',   sub: 'Reference · GCF_000002035.6 · RefSeq RS_2024_08' }
+};
+var ORDER = ['z11', 'tu', 'ab'];
+var BTCLASS = { lncRNA: 'lnc', tRNA: 'trna', rRNA: 'rrna', snRNA: 'snrna', snoRNA: 'snorna', miRNA: 'mirna',
+  protein_coding: 'pc', pseudogene: 'pseudo', transcribed_pseudogene: 'pseudo' };
+function bcls(bt) { return BTCLASS[bt] || 'other'; }
+function grp(bt) { return bcls(bt) === 'other' ? 'Other' : bt; }
+var DATA = {}, LOADING = {}, SHARDS = {};
+var S = { mof: { pass: true, uniq: false, flag: false, sort: 'best' }, mo: null, mosel: -1, momax: 40, gf: { uniq: false, exon: true, nott: false }, gd: null, gsel: -1, gmax: 150, asm: 'ab', page: 'main', fl: { on: false, up: 500, down: 500 }, flank: null, n: -1, win: null, q: '', types: null, shown: 120, seqSel: 0, rc: false, color: true, cmode: 'bases', sel: null, newOnly: false, cmp: null, view: null, cmpRes: null, foldAll: false, stActual: false };
+var $ = function (id) { return document.getElementById(id); };
+function fmt(n) { return Number(n).toLocaleString('en-US'); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function fmtLen(n) { return n >= 1e6 ? (n / 1e6).toFixed(2) + ' Mb' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + ' kb' : n + ' bp'; }
+function cur() { return DATA[S.asm]; }
+
+/* ---------- data loading ---------- */
+function loadAsm(key) {
+  if (DATA[key]) return Promise.resolve(DATA[key]);
+  if (LOADING[key]) return LOADING[key];
+  LOADING[key] = fetch('data/' + key + '/genes.json').then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).then(function (meta) { DATA[key] = prep(meta); return DATA[key]; });
+  return LOADING[key];
+}
+function prep(meta) {
+  var rows = meta.genes, C = meta.chroms, nc = [], hay = [];
+  var range = C.map(function () { return [-1, -1]; }), maxSpan = C.map(function () { return 0; });
+  var byId = new Map(), byName = new Map(), counts = {}, members = {};
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i], c = r[0];
+    if (range[c][0] < 0) range[c][0] = i;
+    range[c][1] = i + 1;
+    var span = r[2] - r[1] + 1; if (span > maxSpan[c]) maxSpan[c] = span;
+    if (r[10] >= 0) {
+      nc[r[10]] = i;
+      hay[r[10]] = (r[6] + ' ' + r[7] + ' ' + r[8] + ' ' + r[5] + ' ' + r[9]).toLowerCase();
+      if (r[5]) { var l = byId.get(r[5]); if (!l) byId.set(r[5], l = []); l.push(r[10]); }
+      var k = r[6].toLowerCase(); var l2 = byName.get(k); if (!l2) byName.set(k, l2 = []); l2.push(r[10]);
+      var bt0 = meta.biotypes[r[4]], b = grp(bt0); counts[b] = (counts[b] || 0) + 1; if (b === 'Other') members[bt0] = (members[bt0] || 0) + 1;
+    }
+  }
+  return { members: members, meta: meta, rows: rows, chroms: C, bts: meta.biotypes, nc: nc, hay: hay, range: range, maxSpan: maxSpan, byId: byId, byName: byName, counts: counts };
+}
+function loadShard(key, sh) {
+  var k = key + ':' + sh;
+  if (!SHARDS[k]) SHARDS[k] = fetch('data/' + key + '/seq_' + sh + '.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  return SHARDS[k];
+}
+function getSeq(key, n) {
+  var D = DATA[key], per = D.meta.shard;
+  return loadShard(key, Math.floor(n / per)).then(function (arr) { return arr[n % per] || { t: [] }; });
+}
+
+/* ---------- search rail ---------- */
+function ncRow(D, n) { return D.rows[D.nc[n]]; }
+function searchList() {
+  var D = cur(), q = S.q.trim().toLowerCase(), out = [];
+  var toks = q ? q.split(/\s+/) : [];
+  for (var n = 0; n < D.nc.length; n++) {
+    var r = D.rows[D.nc[n]];
+    if (S.types && !S.types[grp(D.bts[r[4]])]) continue;
+    if (S.newOnly && D.isNew && !D.isNew[n]) continue;
+    var score = 0;
+    if (toks.length) {
+      var h = D.hay[n], ok = true;
+      for (var t = 0; t < toks.length; t++) if (h.indexOf(toks[t]) < 0) { ok = false; break; }
+      if (!ok) continue;
+      var nm = r[6].toLowerCase();
+      score = nm === q ? 0 : nm.indexOf(q) === 0 ? 1 : String(r[5]) === q ? 0 : nm.indexOf(q) > 0 ? 2 : 3;
+    }
+    out.push([score, n]);
+  }
+  if (toks.length) out.sort(function (a, b) { return a[0] - b[0] || D.rows[D.nc[a[1]]][6].localeCompare(D.rows[D.nc[b[1]]][6], 'en', { numeric: true }); });
+  else out.sort(function (a, b) { return D.rows[D.nc[a[1]]][6].localeCompare(D.rows[D.nc[b[1]]][6], 'en', { numeric: true }); });
+  return out.map(function (x) { return x[1]; });
+}
+function renderChips() {
+  var D = cur(), host = $('chips'); host.innerHTML = '';
+  var names = Object.keys(D.counts).sort(function (a, b) { return D.counts[b] - D.counts[a]; });
+  names.sort(function (a, b) { return (a === 'Other') - (b === 'Other') || D.counts[b] - D.counts[a]; });
+  names.forEach(function (b) {
+    var el = document.createElement('button');
+    el.className = 'chip'; el.type = 'button'; el.dataset.bt = b;
+    if (b === 'Other') el.title = Object.keys(D.members).sort().map(function (k) { return k + ' ' + fmt(D.members[k]); }).join(', ');
+    el.setAttribute('aria-pressed', !S.types || S.types[b] ? 'true' : 'false');
+    el.innerHTML = '<span class="dot bt-' + bcls(b) + '"></span>' + esc(b) + ' <span class="n">' + fmt(D.counts[b]) + '</span>';
+    host.appendChild(el);
+  });
+}
+function renderList() {
+  var D = cur(), all = searchList(), host = $('list');
+  $('count').textContent = fmt(all.length) + ' of ' + fmt(D.nc.length) + ' non-coding genes in ' + ASM[S.asm].name;
+  var PG = 6, off = Math.min(S.off || 0, Math.max(0, Math.floor((all.length - 1) / PG) * PG)), html = '', lim = Math.min(all.length, off + PG);
+  S.off = off;
+  for (var i = off; i < lim; i++) {
+    var n = all[i], r = ncRow(D, n), b = D.bts[r[4]];
+    html += '<button type="button" class="item" data-n="' + n + '"' + (n === S.n ? ' aria-current="true"' : '') + '><div class="nm"><span class="dot bt-' + bcls(b) + '"></span><span class="t">' + esc(r[6]) + '</span></div><div class="meta">' + esc(b) + ' · ' + esc(D.chroms[r[0]][0]) + ':' + fmt(r[1]) + (r[7] ? ' · ' + esc(r[7]) : '') + '</div></button>';
+  }
+  if (!all.length) html = '<div class="empty">No genes match. Try a shorter name or another type.</div>';
+  else if (all.length > PG) html += '<div class="pager"><button type="button" id="pgPrev"' + (off === 0 ? ' disabled' : '') + '>‹ Prev</button><span>' + fmt(off + 1) + '–' + fmt(lim) + ' of ' + fmt(all.length) + '</span><button type="button" id="pgNext"' + (lim >= all.length ? ' disabled' : '') + '>Next ›</button></div>';
+  host.innerHTML = html;
+}
+
+/* ---------- gene record ---------- */
+function defaultWindow(r) {
+  var span = r[2] - r[1] + 1, w = Math.max(span * 3, 20000); w = Math.min(w, 600000);
+  var mid = Math.floor((r[1] + r[2]) / 2), s = Math.max(1, mid - Math.floor(w / 2));
+  return { s: s, e: s + w - 1 };
+}
+function selectGene(n, keepWin, page) {
+  var D = cur(); if (n < 0 || n >= D.nc.length) return;
+  S.n = n; S.seqSel = 0; S.cmp = null; S.view = null; S.cmpRes = null; S.foldAll = false; S.sel = null; S.item = null; S.gd = null; S.mo = null; S.flank = null; S.page = page || 'main';
+  var r = ncRow(D, n);
+  if (!keepWin) S.win = defaultWindow(r);
+  setHash();
+  renderGene();
+  renderList();
+}
+var PAGES = [['main', 'Overview'], ['edit', 'Gene editing (Cas9, morpholino)'], ['struct', 'Secondary structure'], ['expr', 'Expression (single-cell atlases)'], ['orth', 'Human orthologs']];
+function tabsHtml() { return PAGES.map(function (p) { return '<button type="button" data-page="' + p[0] + '" aria-pressed="' + (S.page === p[0]) + '">' + p[1] + '</button>'; }).join(''); }
+function setHash() { var h = '#' + S.asm + '-n' + S.n + (S.page !== 'main' ? '/' + S.page : ''); try { history.replaceState(null, '', h); } catch (e) { location.hash = h; } }
+function showPage(pg) {
+  S.page = pg; var m = $('main'); if (!m) return;
+  m.setAttribute('data-page', pg);
+  var t = $('tabs'); if (t) t.innerHTML = tabsHtml();
+  setHash();
+  if (S.item) { if (pg === 'main') drawTrack(); else if (pg === 'edit') { renderGuides(); renderMo(); } else if (pg === 'struct') renderStruct(); }
+  var tb = $('tabs'); if (tb && tb.getBoundingClientRect().top < 0) tb.scrollIntoView({ block: 'start' });
+}
+function links(r) {
+  var h = '';
+  if (r[5]) h += '<a class="btn" target="_blank" rel="noopener" href="https://www.ncbi.nlm.nih.gov/gene/' + r[5] + '">NCBI Gene ' + r[5] + '</a>';
+  if (r[8]) h += '<a class="btn" target="_blank" rel="noopener" href="https://zfin.org/' + esc(r[8]) + '">ZFIN ' + esc(r[8]) + '</a>';
+  var o = orthFor(r);
+  if (o) {
+    var om = o.genes.filter(function (g) { return g[1]; });
+    om.slice(0, 4).forEach(function (g) { h += '<a class="btn" target="_blank" rel="noopener" title="Human ortholog with a linked disorder: ' + esc(g[1]) + '" href="https://www.omim.org/search?search=' + encodeURIComponent(g[0]) + '">OMIM ' + esc(g[0]) + '</a>'; });
+    if (om.length > 4) h += '<a class="btn" target="_blank" rel="noopener" title="' + (om.length - 4) + ' more human genes in this family; see the Human orthologs tab" href="#" data-page-go="orth">+' + (om.length - 4) + ' more</a>';
+  }
+  return h;
+}
+function locusText(D, r) { return D.chroms[r[0]][0] + ':' + fmt(r[1]) + '-' + fmt(r[2]) + ' (' + (r[3] ? '+' : '−') + ')'; }
+function renderGene() {
+  var D = cur(), n = S.n, r = ncRow(D, n), b = D.bts[r[4]], C = D.chroms[r[0]], a = ASM[S.asm];
+  var len = r[2] - r[1] + 1;
+  var syn = r[9] ? r[9].split(',').join(', ') : '';
+  var h = '';
+  h += '<section class="card gene-head"><h2 class="name">' + esc(r[6]) + ' <span class="pill"><span class="dot bt-' + bcls(b) + '"></span>' + esc(b) + '</span></h2>';
+  h += '<p class="desc">' + esc(r[7] || 'No description in this annotation.') + (syn ? ' · also known as ' + esc(syn) : '') + '</p>';
+  h += '<div class="badges" id="badges"></div>';
+  h += '<div class="links" id="hlinks">' + links(r) + '<a class="btn" id="pmBtn" target="_blank" rel="noopener" href="https://pubmed.ncbi.nlm.nih.gov/?term=' + encodeURIComponent(pmTerm(r)) + '">PubMed</a><button class="btn" type="button" id="copyLocus">Copy locus</button></div></section>';
+  h += '<nav class="tabs" id="tabs" aria-label="Gene tools">' + tabsHtml() + '</nav>';
+  var pct = Math.min(100, Math.max(0, ((r[1] + r[2]) / 2) / C[1] * 100));
+  h += '<section class="card pg pg-main"><h2>Location <small>' + esc(a.name) + '</small></h2><dl class="kv">';
+  h += '<div><dt>Locus</dt><dd class="mono">' + esc(locusText(D, r)) + '</dd></div>';
+  h += '<div><dt>Chromosome</dt><dd>' + esc(C[0]) + ' <span class="mono">' + esc(C[2]) + '</span></dd></div>';
+  h += '<div><dt>Start – end</dt><dd>' + fmt(r[1]) + ' – ' + fmt(r[2]) + '</dd></div>';
+  h += '<div><dt>Strand</dt><dd>' + (r[3] ? 'Plus (+)' : 'Minus (−)') + '</dd></div>';
+  h += '<div><dt>Gene span</dt><dd>' + fmt(len) + ' bp</dd></div>';
+  h += '<div><dt>Annotation</dt><dd>' + esc(a.sub.split(' · ').slice(1).join(' · ')) + '</dd></div></dl>';
+  h += '<div class="chrbar" aria-hidden="true"><div class="mark" style="left:calc(' + pct.toFixed(3) + '% - 1px)"></div></div>';
+  h += '<div class="chrcap"><span>' + esc(C[0]) + ' · 1</span><span>' + fmt(C[1]) + ' bp</span></div></section>';
+  h += '<section class="card pg pg-main" id="ctx"></section>';
+  h += '<section class="card pg pg-main" id="seqorth"><h2>Human match by sequence</h2><div class="status">Loading…</div></section>';
+  h += '<section class="card pg pg-main" id="seqcard"><h2>Sequence</h2><div class="status">Loading sequence…</div></section>';
+  h += '<section class="card pg pg-main" id="others"></section>';
+  h += '<section class="card pg pg-main" id="famcard" hidden></section>';
+  h += '<section class="card pg pg-edit" id="guidecard"><h2>Cas9 guides</h2><div class="status">Loading…</div></section>';
+  h += '<section class="card pg pg-edit" id="mocard"><h2>Morpholino design</h2><div class="status">Loading…</div></section>';
+  h += '<section class="card pg pg-struct" id="structcard"><h2>Secondary structure</h2><div class="status">Loading…</div></section>';
+  h += '<section class="card pg pg-expr" id="exprcard"><h2>Expression in single-cell atlases</h2><div class="status">Loading…</div></section>';
+  h += (orthoHtml(r) || '<section class="card pg pg-orth" id="orthocard"><h2>Human ortholog</h2><p class="note">No human ortholog is recorded for this gene class in this browser. The Human match by sequence card on the Overview tab compares the sequence directly.</p></section>').replace('<section class="card" id="orthocard">', '<section class="card pg pg-orth" id="orthocard">');
+  $('main').innerHTML = h;
+  $('main').setAttribute('data-page', S.page);
+  document.title = r[6] + ' · Zebrafish ncRNA Browser';
+  renderContext();
+  renderSeqOrth();
+  renderOthers();
+  renderBadges();
+  addOmimMatch();
+  addPubmed();
+  renderFamily();
+  renderExpr();
+  getSeq(S.asm, n).then(function (item) {
+    if (S.n !== n) return;
+    S.item = item; renderSeq(); renderStruct(); drawTrack(); buildGuides(); buildMo();
+  }).catch(function () { var c = $('seqcard'); if (c) c.innerHTML = '<h2>Sequence</h2><div class="status">The sequence file for this gene could not be loaded.</div>'; });
+}
+
+/* ---------- genomic context ---------- */
+function genesInWindow(D, c, ws, we) {
+  var rg = D.range[c]; if (!rg || rg[0] < 0) return [];
+  var lo = rg[0], hi = rg[1], rows = D.rows;
+  while (lo < hi) { var m = (lo + hi) >> 1; if (rows[m][1] > we) hi = m; else lo = m + 1; }
+  var out = [], minStart = ws - D.maxSpan[c];
+  for (var i = lo - 1; i >= rg[0] && rows[i][1] >= minStart; i--) if (rows[i][2] >= ws) out.push(i);
+  return out.reverse();
+}
+function gap(S0, G) { return G[2] < S0[1] ? S0[1] - G[2] - 1 : G[1] > S0[2] ? G[1] - S0[2] - 1 : 0; }
+function relation(S0, G) {
+  var ov = G[1] <= S0[2] && G[2] >= S0[1], same = G[3] === S0[3];
+  if (ov) {
+    var tag = same ? 'sense' : 'antisense';
+    if (G[1] <= S0[1] && G[2] >= S0[2]) return 'contains this gene (' + tag + ')';
+    if (S0[1] <= G[1] && S0[2] >= G[2]) return 'inside this gene (' + tag + ')';
+    return 'overlaps (' + tag + ')';
+  }
+  var left = G[2] < S0[1], up = left === (S0[3] === 1);
+  return fmtLen(gap(S0, G)) + ' ' + (up ? 'upstream' : 'downstream');
+}
+function nearestPC(D, i, dir) {
+  var rows = D.rows, S0 = rows[i], steps = 0;
+  for (var j = i + dir; j >= 0 && j < rows.length && steps < 20000; j += dir, steps++) {
+    var G = rows[j]; if (G[0] !== S0[0]) return null;
+    if (D.bts[G[4]] !== 'protein_coding') continue;
+    if (dir < 0 && G[2] < S0[1]) return G;
+    if (dir > 0 && G[1] > S0[2]) return G;
+  }
+  return null;
+}
+function pcBox(title, S0, G) {
+  if (!G) return '<div class="box"><h3>' + title + '</h3>None on this chromosome</div>';
+  var left = G[2] < S0[1], up = left === (S0[3] === 1);
+  return '<div class="box"><h3>' + title + '</h3><b>' + esc(G[6]) + '</b> · ' + fmtLen(gap(S0, G)) + ' ' + (up ? 'upstream' : 'downstream') + '<br><span style="color:var(--muted)">' + esc(G[7]) + ' · ' + (G[3] ? '+' : '−') + '</span></div>';
+}
+function renderContext() {
+  var D = cur(), i = D.nc[S.n], r = D.rows[i], c = r[0];
+  var h = '<h2>Genomic context <small>neighboring genes on ' + esc(D.chroms[c][0]) + '</small></h2>';
+  h += '<div class="tools"><button class="btn" type="button" data-w="out">Zoom out</button><button class="btn" type="button" data-w="in">Zoom in</button><button class="btn" type="button" data-w="left">◀</button><button class="btn" type="button" data-w="right">▶</button><button class="btn" type="button" data-w="reset">Reset</button><span class="win" id="winlab"></span></div>';
+  h += '<div class="trackbox" id="trackbox"></div><div class="info" id="info">Select a gene on the track to see its details.</div>';
+  var host = [], hosts = genesInWindow(D, c, r[1], r[2]);
+  for (var k = 0; k < hosts.length; k++) { var G = D.rows[hosts[k]]; if (hosts[k] !== i && D.bts[G[4]] === 'protein_coding') host.push(G); }
+  h += '<div class="flank">';
+  h += pcBox('Nearest protein-coding gene, left', r, nearestPC(D, i, -1));
+  h += pcBox('Nearest protein-coding gene, right', r, nearestPC(D, i, 1));
+  h += '<div class="box"><h3>Overlapping protein-coding host</h3>' + (host.length ? host.slice(0, 3).map(function (G) { return '<b>' + esc(G[6]) + '</b> (' + (G[3] === r[3] ? 'sense' : 'antisense') + ')'; }).join(', ') : 'None') + '</div></div>';
+  h += '<div class="tablewrap" style="max-height:360px;overflow-y:auto"><table><thead><tr><th>Gene</th><th>Type</th><th>Strand</th><th>Relation to ' + esc(r[6]) + '</th><th>Location</th></tr></thead><tbody id="nbody"></tbody></table></div>';
+  $('ctx').innerHTML = h;
+  drawTrack();
+}
+function tickStep(span, plotW) {
+  var raw = span / Math.max(2, Math.min(7, Math.floor((plotW || 900) / 115))), p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
+}
+function drawTrack() {
+  var box = $('trackbox'); if (!box) return;
+  var D = cur(), i = D.nc[S.n], r = D.rows[i], c = r[0], w = S.win;
+  var W = Math.max(320, box.clientWidth || 900), M = 10, plotW = W - 2 * M, len = w.e - w.s + 1;
+  function X(p) { return M + (p - w.s) / len * plotW; }
+  var ids = genesInWindow(D, c, w.s, w.e);
+  var parts = [], y = 0;
+  /* ruler */
+  var step = tickStep(len, plotW), t0 = Math.ceil(w.s / step) * step, ticks = '';
+  for (var t = t0; t <= w.e; t += step) ticks += '<g class="tick"><line x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="22" y2="' + 'YY' + '"/><text x="' + (X(t) + 3).toFixed(1) + '" y="14">' + fmt(t) + '</text></g>';
+  /* transcripts of the selected gene */
+  var tr = '', trH = 0;
+  if (S.item && S.item.t && S.item.t.length) {
+    S.item.t.forEach(function (T, k) {
+      var ex = T[2].split(',').map(function (e) { var p = e.split('-'); return [+p[0], +p[1]]; });
+      var yy = 30 + k * 20, a = ex[0][0], b = ex[ex.length - 1][1];
+      tr += '<g><title>' + esc(T[0]) + ' · ' + fmt(T[1]) + ' nt · ' + ex.length + ' exon' + (ex.length > 1 ? 's' : '') + '</title>';
+      tr += '<line x1="' + Math.max(M, X(a)).toFixed(1) + '" x2="' + Math.min(W - M, X(b + 1)).toFixed(1) + '" y1="' + (yy + 6) + '" y2="' + (yy + 6) + '" stroke="var(--muted)" stroke-width="1.2"/>';
+      ex.forEach(function (e) { var x1 = Math.max(M, X(e[0])), x2 = Math.min(W - M, X(e[1] + 1)); if (x2 > x1 - 0.5) tr += '<rect class="bt-' + bcls(D.bts[r[4]]) + '" x="' + x1.toFixed(1) + '" y="' + yy + '" width="' + Math.max(1.5, x2 - x1).toFixed(1) + '" height="12" rx="1.5"/>'; });
+      tr += '<text x="' + (M + 2) + '" y="' + (yy + 24) + '" style="font-size:10.5px;fill:var(--muted)">' + '</text></g>';
+    });
+    trH = S.item.t.length * 20 + 10;
+  }
+  y = 30 + trH;
+  /* lanes */
+  var lanes = [], placed = [], hidden = 0, MAXL = 14, LH = 22;
+  ids.forEach(function (gi) {
+    var G = D.rows[gi], x1 = X(Math.max(G[1], w.s)), x2 = X(Math.min(G[2], w.e) + 1);
+    var lbl = G[6], lw = Math.min(lbl.length, 22) * 6.1 + 6, end = Math.max(x2, x1 + 2) + 4 + lw;
+    var li = -1;
+    for (var k = 0; k < lanes.length; k++) if (lanes[k] + 4 <= x1) { li = k; break; }
+    if (li < 0) { if (lanes.length >= MAXL) { hidden++; return; } li = lanes.length; lanes.push(0); }
+    lanes[li] = end; placed.push([gi, li, x1, x2]);
+  });
+  var gh = '';
+  placed.forEach(function (p) {
+    var G = D.rows[p[0]], b = D.bts[G[4]], cls = bcls(b), yy = y + p[1] * LH, wpx = Math.max(2, p[3] - p[2]);
+    var isSel = p[0] === i, lbl = G[6].length > 22 ? G[6].slice(0, 21) + '…' : G[6];
+    gh += '<g class="g' + (isSel ? ' sel' : '') + '" data-i="' + p[0] + '"><title>' + esc(G[6] + ' · ' + b + ' · ' + D.chroms[G[0]][0] + ':' + fmt(G[1]) + '-' + fmt(G[2]) + ' (' + (G[3] ? '+' : '−') + ')') + '</title>';
+    gh += '<rect class="body bt-' + cls + '" x="' + p[2].toFixed(1) + '" y="' + yy + '" width="' + wpx.toFixed(1) + '" height="13" rx="2"' + (cls === 'pseudo' ? ' opacity=".7"' : '') + '/>';
+    if (wpx > 18) { var d = G[3] ? 1 : -1, path = ''; for (var ax = p[2] + 7; ax < p[2] + wpx - 5; ax += 14) path += 'M' + (ax - 2 * d).toFixed(1) + ' ' + (yy + 3.5) + 'l' + (3 * d) + ' 3l' + (-3 * d) + ' 3'; gh += '<path class="arrow" d="' + path + '"/>'; }
+    gh += '<text x="' + (Math.max(p[2] + wpx, p[2] + 2) + 4).toFixed(1) + '" y="' + (yy + 10.5) + '" style="font-size:11.5px;' + (isSel ? 'font-weight:700' : '') + '">' + esc(lbl) + '</text></g>';
+  });
+  var H = y + Math.max(1, lanes.length) * LH + 16;
+  var band = '<rect x="' + X(Math.max(r[1], w.s)).toFixed(1) + '" y="20" width="' + Math.max(2, X(Math.min(r[2], w.e) + 1) - X(Math.max(r[1], w.s))).toFixed(1) + '" height="' + (H - 20) + '" fill="var(--band)"/>';
+  ticks = ticks.split('YY').join(String(H));
+  box.innerHTML = '<svg class="track" width="' + W + '" height="' + H + '" role="img" aria-label="Genes around ' + esc(r[6]) + '">' + band + ticks + tr + gh +
+    (hidden ? '<text x="' + M + '" y="' + (H - 4) + '" style="font-size:11px;fill:var(--muted)">' + hidden + ' more genes in this window are hidden. Zoom in to see them.</text>' : '') + '</svg>';
+  $('winlab').textContent = D.chroms[c][0] + ':' + fmt(w.s) + '-' + fmt(w.e) + ' · ' + fmtLen(len);
+  /* neighbor table */
+  var rowsHtml = ids.map(function (gi) { return [gi, gap(r, D.rows[gi])]; }).sort(function (a, b) { return a[1] - b[1] || D.rows[a[0]][1] - D.rows[b[0]][1]; }).slice(0, 80)
+    .map(function (x) {
+      var G = D.rows[x[0]], b = D.bts[G[4]], me = x[0] === i;
+      return '<tr class="row' + (me ? ' me' : '') + '" data-i="' + x[0] + '"><td><span class="dot bt-' + bcls(b) + '"></span> <b>' + esc(G[6]) + '</b></td><td>' + esc(b) + '</td><td>' + (G[3] ? '+' : '−') + '</td><td>' + (me ? 'this gene' : esc(relation(r, G))) + '</td><td class="mono">' + fmt(G[1]) + '-' + fmt(G[2]) + '</td></tr>';
+    }).join('');
+  $('nbody').innerHTML = rowsHtml || '<tr><td colspan="5">No other genes in this window.</td></tr>';
+}
+function showInfo(gi) {
+  var D = cur(), G = D.rows[gi], b = D.bts[G[4]], el = $('info'), r = D.rows[D.nc[S.n]];
+  var h = '<b>' + esc(G[6]) + '</b> · ' + esc(b) + ' · ' + esc(D.chroms[G[0]][0]) + ':' + fmt(G[1]) + '-' + fmt(G[2]) + ' (' + (G[3] ? '+' : '−') + ') · ' + fmt(G[2] - G[1] + 1) + ' bp';
+  if (G[7]) h += '<br>' + esc(G[7]);
+  if (gi !== D.nc[S.n]) h += '<br>' + esc(relation(r, G));
+  h += '<div class="links" style="margin-top:8px">';
+  if (G[10] >= 0 && gi !== D.nc[S.n]) h += '<button class="btn primary" type="button" data-open="' + G[10] + '">Open this gene</button>';
+  h += links(G) + '</div>';
+  el.innerHTML = h;
+}
+
+/* ---------- sequence ---------- */
+var RCMAP = { A: 'T', C: 'G', G: 'C', T: 'A', N: 'N', a: 't', c: 'g', g: 'c', t: 'a', n: 'n' };
+function revcomp(s) { var o = new Array(s.length); for (var i = 0, j = s.length - 1; j >= 0; i++, j--) o[i] = RCMAP[s[j]] || 'N'; return o.join(''); }
+function seqOptions() {
+  var it = S.item, o = [];
+  if (!it) return o;
+  it.t.forEach(function (T) { o.push({ label: T[0] + ' · ' + fmt(T[1]) + ' nt · ' + T[4] + ' · ' + (T[2].split(',').length) + ' exon' + (T[2].split(',').length > 1 ? 's' : ''), seq: T[3], id: T[0], kind: 'transcript', exons: T[2] }); });
+  if (it.g) o.push({ label: 'Genomic span · ' + fmt(it.g.length) + ' nt (gene strand)', seq: it.g, id: 'genomic', kind: 'genomic' });
+  return o;
+}
+var FLK = {};
+function getFlank(key, n) {
+  var sh = Math.floor(n / 2000), k = key + ':' + sh;
+  if (!FLK[k]) FLK[k] = fetch('data/' + key + '/fl_' + sh + '.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  return FLK[k].then(function (a) { return a[n % 2000]; });
+}
+function decFl(L, b64, ns, side) {
+  var by = atob(b64 || ''), out = [], A = 'ACGT';
+  for (var i = 0; i < by.length; i++) { var x = by.charCodeAt(i); out.push(A[x >> 6], A[(x >> 4) & 3], A[(x >> 2) & 3], A[x & 3]); }
+  out.length = L;
+  (ns ? ns.split(',') : []).forEach(function (t) { var m = /^([ud]):(\d+)-(\d+)$/.exec(t); if (m && m[1] === side) for (var q = +m[2]; q < +m[3] && q < L; q++) out[q] = 'N'; });
+  return out.join('');
+}
+function loadFlank() {
+  var n = S.n, asm = S.asm; S.flank = 'loading';
+  getFlank(asm, n).then(function (f) {
+    if (S.n !== n || S.asm !== asm) return;
+    S.flank = { u: decFl(f[0], f[1], f[4], 'u'), d: decFl(f[2], f[3], f[4], 'd') }; renderSeq();
+  }).catch(function () { if (S.n === n && S.asm === asm) { S.flank = 'err'; renderSeq(); } });
+}
+function fastaText(o, seq, extra) {
+  var D = cur(), r = ncRow(D, S.n), hdr = '>' + r[6] + ' GeneID:' + r[5] + ' ' + o.id + ' ' + D.chroms[r[0]][0] + ':' + r[1] + '-' + r[2] + '(' + (r[3] ? '+' : '-') + ') ' + ASM[S.asm].name + (o.kind === 'transcript' ? ' spliced' : ' genomic') + (S.rc ? ' reverse-complement' : '') + (extra || '');
+  var lines = [hdr]; for (var i = 0; i < seq.length; i += 60) lines.push(seq.slice(i, i + 60));
+  return lines.join('\n');
+}
+function renderSeq() {
+  var host = $('seqcard'); if (!host) return;
+  var opts = seqOptions(), D = cur(), r = ncRow(D, S.n);
+  if (!opts.length) { host.innerHTML = '<h2>Sequence</h2><div class="empty">No sequence is available for this gene in the annotation, and its span is longer than 6,000 bp, so a genomic sequence is not embedded here.</div>'; return; }
+  if (S.seqSel >= opts.length) S.seqSel = 0;
+  var o = opts[S.seqSel], up = '', dn = '', fk = S.flank && typeof S.flank === 'object' ? S.flank : null;
+  if (S.fl.on && !S.flank) loadFlank();
+  if (S.fl.on && fk) { up = fk.u.slice(fk.u.length - Math.min(S.fl.up, fk.u.length)).toLowerCase(); dn = fk.d.slice(0, Math.min(S.fl.down, fk.d.length)).toLowerCase(); }
+  var full = up + o.seq + dn, seq = S.rc ? revcomp(full) : full, SQ = seq.toUpperCase();
+  var cnt = { A: 0, C: 0, G: 0, T: 0, N: 0 };
+  for (var i = 0; i < SQ.length; i++) { var ch = SQ[i]; cnt[cnt[ch] !== undefined ? ch : 'N']++; }
+  var gc = seq.length ? ((cnt.G + cnt.C) / seq.length * 100).toFixed(1) : '0';
+  var h = '<h2>Sequence <small>' + (S.rc ? 'reverse complement of the gene strand' : (r[3] ? '5′→3′ on the plus strand' : '5′→3′ on the minus strand, as transcribed')) + '</small></h2>';
+  h += '<div class="seqtools"><select id="seqsel" aria-label="Sequence to show">' + opts.map(function (x, k) { return '<option value="' + k + '"' + (k === S.seqSel ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>';
+  h += '<label class="chk"><input type="checkbox" id="rc"' + (S.rc ? ' checked' : '') + '> Reverse complement</label><label class="chk">Color by <select id="cmode" aria-label="Color mode"><option value="none"' + (S.cmode === 'none' ? ' selected' : '') + '>Nothing</option><option value="bases"' + (S.cmode === 'bases' ? ' selected' : '') + '>Bases (A, C, G, T)</option><option value="regions"' + (S.cmode === 'regions' ? ' selected' : '') + '>Regions (gene body, flanks)</option></select></label>';
+  h += '<button class="btn" type="button" id="flToggle" aria-pressed="' + S.fl.on + '">' + (S.fl.on ? 'Hide flanking bases' : 'Show flanking bases') + '</button><button class="btn" type="button" id="copySeq">Copy sequence</button><button class="btn" type="button" id="copyFa">Copy FASTA</button></div>';
+  h += '<div class="stats"><span>Length <b>' + fmt(seq.length) + ' nt</b></span><span>GC <b>' + gc + '%</b></span><span>A <b>' + fmt(cnt.A) + '</b></span><span>C <b>' + fmt(cnt.C) + '</b></span><span>G <b>' + fmt(cnt.G) + '</b></span><span>T <b>' + fmt(cnt.T) + '</b></span>' + (cnt.N ? '<span>N <b>' + fmt(cnt.N) + '</b></span>' : '') + '</div>';
+  if (S.fl.on) {
+    var opt = function (v, cur0) { return '<option value="' + v + '"' + (v === cur0 ? ' selected' : '') + '>' + v + ' bp</option>'; }, vals = [0, 250, 500, 1000, 1500];
+    h += '<div class="flbox"><label>Upstream (5′)<select id="fl-up">' + vals.map(function (v) { return opt(v, S.fl.up); }).join('') + '</select></label><label>Downstream (3′)<select id="fl-dn">' + vals.map(function (v) { return opt(v, S.fl.down); }).join('') + '</select></label>';
+    if (S.flank === 'loading' || !S.flank) h += '<span style="color:var(--muted)">Loading flanking sequence…</span>';
+    else if (S.flank === 'err') h += '<span style="color:var(--muted)">The flanking sequence file could not be loaded.</span>';
+    else {
+      var a0 = S.rc ? dn.length : up.length;
+      h += '<span style="color:var(--muted)">Lowercase = flank, uppercase = ' + (o.kind === 'transcript' ? 'spliced transcript' : 'genomic span') + ' at positions ' + fmt(a0 + 1) + '–' + fmt(a0 + o.seq.length) + '.</span>';
+      if (up.length < S.fl.up || dn.length < S.fl.down) h += '<span style="color:var(--muted)">The sequence ends before the requested length (end of the chromosome or contig).</span>';
+    }
+    h += '</div>';
+    if (o.kind === 'transcript' && S.flank && typeof S.flank === 'object' && o.exons.split(',').length > 1) h += '<p class="note" style="margin-top:-6px">This is a spliced transcript, so introns are not shown; the flanks are the genome next to the gene’s first and last base. Pick the genomic span to see the whole locus.</p>';
+  }
+  var colr = S.cmode === 'bases' && seq.length <= 24000, regr = S.cmode === 'regions' && seq.length <= 24000, out = [], RC = null, used = {};
+  if (regr) RC = regionClasses(o, r, up.length, dn.length, S.rc);
+  for (var p = 0; p < seq.length; p += 60) {
+    var line = seq.slice(p, p + 60), grp = [];
+    for (var q = 0; q < line.length; q += 10) {
+      var g = line.slice(q, q + 10);
+      if (regr) {
+        var hh = '', k0 = 0;
+        for (var k = 1; k <= g.length; k++) if (k === g.length || RC[p + q + k] !== RC[p + q + k0]) { var cl = RC[p + q + k0]; used[cl] = 1; hh += '<span class="rg ' + cl + '">' + g.slice(k0, k) + '</span>'; k0 = k; }
+        grp.push(hh);
+      } else grp.push(colr ? g.replace(/[ACGTUacgtu]/g, function (m) { return '<i class="' + m.toLowerCase() + '">' + m + '</i>'; }) : g);
+    }
+    out.push('<span class="pos">' + fmt(p + 1) + '</span>' + grp.join(' '));
+  }
+  if (regr) {
+    var lg = [['bd', 'Gene body'], ['fl', 'Flanking sequence']].filter(function (x) { return used[x[0]]; });
+    h += '<div class="legend rglegend">' + lg.map(function (x) { return '<span><i class="rg ' + x[0] + '">&nbsp;&nbsp;&nbsp;</i> ' + x[1] + '</span>'; }).join('') + '</div>';
+    if (!S.fl.on) h += '<p class="note" style="margin:-4px 0 10px">Press “Show flanking bases” to color the flanks.</p>';
+  }
+  h += '<pre class="seq' + (colr ? ' col' : '') + '" tabindex="0" aria-label="Nucleotide sequence">' + out.join('\n') + '</pre>';
+  if (S.cmode !== 'none' && !colr && !regr) h += '<p class="note">Colors are off for sequences longer than 24,000 nt.</p>';
+  if (o.kind === 'transcript') {
+    var ex = o.exons.split(','), pos = 0, lst = ex.map(function (e, k) { var a = e.split('-'), L = +a[1] - +a[0] + 1, s = (r[3] ? pos + 1 : pos + 1); pos += L; return 'Exon ' + (k + 1) + ': ' + fmt(+a[0]) + '–' + fmt(+a[1]) + ' (' + fmt(L) + ' nt)'; });
+    h += '<div class="exons"><b style="color:var(--ink)">Exons (genomic coordinates):</b> ' + esc(lst.join(' · ')) + '</div>';
+  } else h += '<p class="note">Spliced transcripts and the genomic span differ for multi-exon genes; genomic spans are only embedded up to 6,000 bp.</p>';
+  if (S.item.t.length >= 4) h += '<p class="note">Up to the four longest transcript variants are shown.</p>';
+  host.innerHTML = h;
+  host._seq = seq; host._fa = fastaText(o, seq, S.fl.on && S.flank && typeof S.flank === 'object' ? ' with ' + up.length + ' nt upstream and ' + dn.length + ' nt downstream (lowercase)' : '');
+}
+function regionClasses(o, r, nu, nd, rc) {
+  var out = [], i;
+  for (i = 0; i < nu; i++) out.push('fl');
+  for (i = 0; i < o.seq.length; i++) out.push('bd');
+  for (i = 0; i < nd; i++) out.push('fl');
+  return rc ? out.reverse() : out;
+}
+function copyText(text, btn) {
+  function done(ok) { var old = btn.textContent; btn.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(function () { btn.textContent = old; }, 1400); }
+  function fallback() {
+    try { var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); var ok = document.execCommand('copy'); document.body.removeChild(ta); done(ok); } catch (e) { done(false); }
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, fallback); else fallback();
+}
+
+/* ---------- other genomes ---------- */
+function identity(a, b) {
+  var n = a.length, m = b.length;
+  if (n > 2500 || m > 2500) return null;
+  var prev = new Int32Array(m + 1), dir = new Uint8Array((n + 1) * (m + 1)), cur_ = new Int32Array(m + 1), W = m + 1;
+  for (var j = 1; j <= m; j++) { prev[j] = -2 * j; dir[j] = 2; }
+  for (var i = 1; i <= n; i++) {
+    cur_[0] = -2 * i; dir[i * W] = 1;
+    for (j = 1; j <= m; j++) {
+      var d = prev[j - 1] + (a[i - 1] === b[j - 1] ? 1 : -1), u = prev[j] - 2, l = cur_[j - 1] - 2, best = d, dd = 0;
+      if (u > best) { best = u; dd = 1; } if (l > best) { best = l; dd = 2; }
+      cur_[j] = best; dir[i * W + j] = dd;
+    }
+    var tmp = prev; prev = cur_; cur_ = tmp;
+  }
+  var i2 = n, j2 = m, match = 0, cols = 0;
+  while (i2 > 0 || j2 > 0) {
+    var t = dir[i2 * W + j2]; cols++;
+    if (i2 > 0 && j2 > 0 && t === 0) { if (a[i2 - 1] === b[j2 - 1]) match++; i2--; j2--; } else if (i2 > 0 && (j2 === 0 || t === 1)) i2--; else j2--;
+  }
+  return match / cols * 100;
+}
+function findOther(key) {
+  var D = DATA[key], me = ncRow(cur(), S.n), hits = (me[5] && D.byId.get(me[5])) || null, how = 'GeneID';
+  if (!hits) { hits = D.byName.get(me[6].toLowerCase()) || null; how = 'name'; }
+  if (!hits) return null;
+  var best = hits[0];
+  for (var k = 0; k < hits.length; k++) { var cand = ncRow(D, hits[k]); if (D.chroms[cand[0]][3] === 'assembled-molecule') { best = hits[k]; break; } }
+  return { n: best, how: how, count: hits.length };
+}
+function renderOthers() {
+  var host = $('others'); if (!host) return;
+  var me = S.n, asm = S.asm, others = ORDER.filter(function (k) { return k !== asm; });
+  host.innerHTML = '<h2>Same gene in other genomes <small>matched by NCBI GeneID, then by name</small></h2><div class="status">Loading the other annotations…</div>';
+  Promise.all(others.map(loadAsm)).then(function () {
+    if (S.n !== me || S.asm !== asm) return;
+    var D0 = cur(), r0 = ncRow(D0, me), rows = '';
+    var jobs = others.map(function (k) {
+      var f = findOther(k), D = DATA[k];
+      if (!f) return Promise.resolve('<tr><td><b>' + ASM[k].name + '</b></td><td colspan="5">Not found. This gene is not annotated in ' + ASM[k].name + ', or it has a different name and GeneID.</td></tr>');
+      var r = ncRow(D, f.n);
+      return Promise.all([getSeq(asm, me), getSeq(k, f.n)]).then(function (pair) {
+        function pick(x) { return x.t[0] ? x.t[0][3] : (x.g || null); }
+        var a = pick(pair[0]), b = pick(pair[1]), cmp = '<span style="color:var(--muted)">no sequence to compare</span>';
+        if (a && b) {
+          if (a === b) cmp = '<span class="ok">identical (' + fmt(a.length) + ' nt)</span>';
+          else { var id = identity(a, b); cmp = id == null ? '<span class="warn">differs</span> (' + fmt(a.length) + ' vs ' + fmt(b.length) + ' nt)' : '<span class="warn">' + id.toFixed(1) + '% identity</span> (' + fmt(a.length) + ' vs ' + fmt(b.length) + ' nt)'; }
+        }
+        return '<tr class="row" data-asm="' + k + '" data-n="' + f.n + '"><td><b>' + ASM[k].name + '</b></td><td>' + esc(r[6]) + (f.how === 'name' ? ' <span style="color:var(--muted)">(name match)</span>' : '') + (f.count > 1 ? ' <span style="color:var(--muted)">+' + (f.count - 1) + ' more</span>' : '') + '</td><td>' + esc(D.bts[r[4]]) + '</td><td class="mono">' + esc(locusText(D, r)) + '</td><td>' + fmt(r[2] - r[1] + 1) + ' bp</td><td>' + cmp + '</td></tr>';
+      }).catch(function () { return '<tr><td><b>' + ASM[k].name + '</b></td><td colspan="5">Found, but its sequence could not be loaded.</td></tr>'; });
+    });
+    return Promise.all(jobs).then(function (rowsArr) {
+      if (S.n !== me || S.asm !== asm) return;
+      var h = '<h2>Same gene in other genomes <small>matched by NCBI GeneID, then by name</small></h2><div class="tablewrap"><table><thead><tr><th>Genome</th><th>Gene</th><th>Type</th><th>Locus</th><th>Span</th><th>Sequence vs ' + ASM[asm].name + '</th></tr></thead><tbody>' + rowsArr.join('') + '</tbody></table></div>';
+      h += '<p class="note">Annotation releases differ between assemblies, so a missing match can mean a missing annotation, not a missing sequence. Click a row to switch genome.</p>';
+      var el = $('others'); if (el) el.innerHTML = h;
+    });
+  }).catch(function () { var el = $('others'); if (el) el.innerHTML = '<h2>Same gene in other genomes</h2><div class="status">The other annotations could not be loaded.</div>'; });
+}
+
+
+/* ---------- human orthologs (by RNA class) ---------- */
+var ORTH = [
+  { re: /^U4atac/i, fam: 'U4atac', rfam: 'RF00618', q: 'RNU4ATAC', one: true, genes: [['RNU4ATAC', 'Roifman, Lowry-Wood and TALS syndromes']] },
+  { re: /^U12\b/i, fam: 'U12', rfam: 'RF00007', q: 'RNU12', one: true, genes: [['RNU12', 'CDAGS syndrome']] },
+  { re: /^U6atac/i, fam: 'U6atac', rfam: 'RF00619', q: 'RNU6ATAC', one: true, genes: [['RNU6ATAC', '']] },
+  { re: /^U11\b|\bu11\b/i, fam: 'U11', rfam: 'RF00548', q: 'RNU11', one: true, genes: [['RNU11', '']] },
+  { re: /^U4 /i, fam: 'U4', rfam: 'RF00015', q: 'RNU4', genes: [['RNU4-1', ''], ['RNU4-2', 'ReNU syndrome (neurodevelopmental disorder)']] },
+  { re: /^U5 /i, fam: 'U5', rfam: 'RF00020', q: 'RNU5', genes: [['RNU5A-1', ''], ['RNU5B-1', 'neurodevelopmental disorder'], ['RNU5D-1', ''], ['RNU5E-1', ''], ['RNU5F-1', '']] },
+  { re: /^U2 /i, fam: 'U2', rfam: 'RF00004', q: 'RNU2', genes: [['RNU2-1', ''], ['RNU2-2P', 'neurodevelopmental disorder']] },
+  { re: /^U1 /i, fam: 'U1', rfam: 'RF00003', q: 'RNU1', genes: [['RNU1-1', ''], ['RNU1-2', ''], ['RNU1-3', ''], ['RNU1-4', '']] },
+  { re: /^U6 /i, fam: 'U6', rfam: 'RF00026', q: 'RNU6', genes: [['RNU6-1', ''], ['RNU6-2', ''], ['RNU6-7', '']] },
+  { re: /^U7/i, fam: 'U7', rfam: 'RF00066', q: 'RNU7', one: true, genes: [['RNU7-1', 'Aicardi-Goutières syndrome']] },
+  { re: /7SK/i, fam: '7SK', rfam: 'RF00100', q: 'RN7SK', one: true, genes: [['RN7SK', '']] },
+  { re: /RNase MRP|^rmrp/i, fam: 'RNase MRP', rfam: 'RF00030', q: 'RMRP', one: true, genes: [['RMRP', 'cartilage-hair hypoplasia']] },
+  { re: /telomerase RNA|^terc/i, fam: 'Telomerase RNA', rfam: 'RF00024', q: 'TERC', one: true, genes: [['TERC', 'dyskeratosis congenita']] },
+  { re: /RNase P RNA|^rpph/i, fam: 'RNase P', rfam: 'RF00009', q: 'RPPH1', one: true, genes: [['RPPH1', '']] },
+  { re: /signal recognition particle RNA|SRP RNA/i, fam: 'SRP RNA', rfam: 'RF00017', q: 'RN7SL1', genes: [['RN7SL1', '']] }
+];
+function orthFor(r) {
+  var txt = (r[7] || '') + ' | ' + (r[6] || '');
+  for (var i = 0; i < ORTH.length; i++) if (ORTH[i].re.test(r[7] || '') || ORTH[i].re.test(r[6] || '')) return ORTH[i];
+  return null;
+}
+function orthoHtml(r) {
+  var o = orthFor(r); if (!o) return '';
+  var h = '<section class="card" id="orthocard"><h2>Human ortholog <small>' + (o.one ? 'single-copy class, one-to-one' : 'multi-copy class, family level') + '</small></h2>';
+  h += '<div class="tablewrap"><table class="ortho"><thead><tr><th>Human gene</th><th>Linked disorder</th><th>Links</th></tr></thead><tbody>';
+  o.genes.forEach(function (g) {
+    var sy = encodeURIComponent(g[0]);
+    h += '<tr><td><b>' + esc(g[0]) + '</b></td><td>' + (g[1] ? esc(g[1]) : '<span style="color:var(--muted)">none recorded here</span>') + '</td><td><div class="links">' +
+      '<a class="btn sm" target="_blank" rel="noopener" href="https://www.genenames.org/data/gene-symbol-report/#!/symbol/' + sy + '">HGNC</a>' +
+      (g[1] ? '<a class="btn sm" target="_blank" rel="noopener" href="https://www.omim.org/search?search=' + sy + '">OMIM</a>' : '') +
+      '<a class="btn sm" target="_blank" rel="noopener" href="https://www.ncbi.nlm.nih.gov/gene/?term=' + sy + '+AND+human%5Borgn%5D">NCBI Gene</a>' +
+      '<a class="btn sm" target="_blank" rel="noopener" href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=' + sy + '">UCSC hg38</a></div></td></tr>';
+  });
+  h += '</tbody></table></div><div class="links" style="margin-top:10px">' +
+    '<a class="btn sm" target="_blank" rel="noopener" href="https://rfam.org/family/' + o.rfam + '">Rfam ' + o.rfam + ' (' + esc(o.fam) + ')</a>' +
+    (o.one ? '' : '<a class="btn sm" target="_blank" rel="noopener" href="https://www.genenames.org/tools/search/#!/?query=' + encodeURIComponent(o.q) + '">All human ' + esc(o.q) + ' genes</a>') + '</div>';
+  h += '<p class="note">' + (o.one ? 'Matched by RNA class from the annotation description.' : 'Matched by RNA class from the annotation description. This family has many copies in both species, so the zebrafish copy is not assigned to a specific human gene. That needs sequence alignment and synteny.') + '</p></section>';
+  return h;
+}
+
+/* ---------- Cas9 guides ---------- */
+var GDS = {};
+function getGd(key, n) {
+  var D = DATA[key], per = D.meta.shard, sh = Math.floor(n / per), k = key + ':' + sh;
+  if (!GDS[k]) GDS[k] = fetch('data/' + key + '/gd_' + sh + '.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  return GDS[k].then(function (arr) { return arr[n % per] || []; });
+}
+function guideRef(item, r) {
+  if (item.g) return { R: item.g, o0: r[1], o1: r[2], what: 'genomic span' };
+  var t = item.t && item.t[0];
+  if (t && t[2].indexOf(',') < 0) { var p = t[2].split('-'); return { R: t[3], o0: +p[0], o1: +p[1], what: 'transcript' }; }
+  return null;
+}
+function enumGuides(item, r) {
+  var ref = guideRef(item, r); if (!ref) return null;
+  var R = ref.R, L = R.length, plus = r[3] === 1, out = [];
+  function coord(x) { return plus ? ref.o0 + x : ref.o1 - x; }
+  function scan(S, rev) {
+    var re = /(?=([ACGT]{20})[ACGT]GG)/g, m;
+    while ((m = re.exec(S))) {
+      re.lastIndex = m.index + 1;
+      var j = m.index, seq = m[1], i1 = rev ? L - 1 - (j + 16) : j + 16, i2 = rev ? L - 1 - (j + 17) : j + 17;
+      var a = coord(rev ? L - 1 - (j + 22) : j), b = coord(rev ? L - 1 - j : j + 22);
+      var gc = 0; for (var q = 0; q < 20; q++) { var ch = seq.charCodeAt(q); if (ch === 67 || ch === 71) gc++; }
+      out.push({ seq: seq, pam: S.substr(j + 20, 3), rev: rev, lo: Math.min(a, b), hi: Math.max(a, b), cut: Math.min(coord(i1), coord(i2)),
+        gs: rev ? !plus : plus, gc: gc * 5, t4: seq.indexOf('TTTT') >= 0, e: null, sd: null });
+    }
+  }
+  scan(R, false);
+  scan(R.split('').reverse().map(function (c) { return RCMAP[c] || 'N'; }).join(''), true);
+  var ex = null;
+  if (item.t && item.t.length) {
+    ex = []; item.t.forEach(function (T) { T[2].split(',').forEach(function (e) { var q = e.split('-'); ex.push([+q[0], +q[1]]); }); });
+    out.forEach(function (g) { g.inex = ex.some(function (e) { return g.cut >= e[0] && g.cut + 1 <= e[1]; }); });
+  }
+  return { list: out, ref: ref, exons: ex };
+}
+function buildGuides() {
+  var D = cur(), n = S.n, r = ncRow(D, n);
+  S.gsel = -1; S.gmax = 150;
+  S.gd = S.item ? enumGuides(S.item, r) : null;
+  renderGuides();
+  if (!S.gd) return;
+  var asm = S.asm;
+  getGd(asm, n).then(function (arr) {
+    if (S.n !== n || S.asm !== asm || !S.gd || arr.length !== S.gd.list.length) return;
+    S.gd.list.forEach(function (g, k) { g.e = Math.floor(arr[k] / 4096); g.sd = arr[k] % 4096; });
+    S.gd.counted = true; renderGuides();
+  }).catch(function () {});
+}
+function gtag(g) {
+  if (g.e == null) return '<span style="color:var(--muted)">…</span>';
+  return g.e === 1 ? '<span class="tag u">unique</span>' : '<span class="tag m">' + (g.e >= 255 ? '255+' : g.e) + ' sites</span>';
+}
+function renderGuides() {
+  var host = $('guidecard'); if (!host) return;
+  var D = cur(), r = ncRow(D, S.n), G = S.gd, h = '<h2>Cas9 guides <small>SpCas9, NGG PAM, 20 nt, cut 3 bp from the PAM</small></h2>';
+  if (!G) { host.innerHTML = h + '<div class="empty">Guides are not computed for this gene. It has several exons and a span over 6,000 bp, so no genomic sequence is embedded.</div>'; return; }
+  var L = G.list, nu = 0, ne = 0, nx = 0;
+  L.forEach(function (g) { if (g.e === 1) nu++; if (g.inex) ne++; });
+  var f = S.gf, shown = L.map(function (g, i) { return i; }).filter(function (i) {
+    var g = L[i]; if (f.uniq && g.e !== 1) return false; if (f.exon && G.exons && !g.inex) return false; if (f.nott && g.t4) return false; return true; });
+  h += '<div class="gsum"><span>Guides <b>' + fmt(L.length) + '</b></span>' + (G.counted ? '<span>Unique genome-wide <b>' + fmt(nu) + '</b></span>' : '<span>Counting genome-wide sites…</span>') + (G.exons ? '<span>Cut inside an exon <b>' + fmt(ne) + '</b></span>' : '') + '<span>Shown <b>' + fmt(shown.length) + '</b></span><span>Target <b>' + esc(G.ref.what) + '</b>, ' + fmt(G.ref.o1 - G.ref.o0 + 1) + ' bp</span></div>';
+  h += '<div class="gtools"><label class="chk"><input type="checkbox" id="gf-uniq"' + (f.uniq ? ' checked' : '') + '> Unique genome-wide only</label>' + (G.exons ? '<label class="chk"><input type="checkbox" id="gf-exon"' + (f.exon ? ' checked' : '') + '> Cut inside an exon only</label>' : '') +
+    '<label class="chk"><input type="checkbox" id="gf-nott"' + (f.nott ? ' checked' : '') + '> Hide guides with TTTT</label><button class="btn" type="button" id="copyGuides">Copy shown as TSV</button></div>';
+  /* track */
+  var box = $('guidecard'), W = Math.max(320, (box.clientWidth || 900) - 42), M = 8, o0 = G.ref.o0, o1 = G.ref.o1, span = o1 - o0 + 1;
+  function X(p) { return M + (p - o0) / span * (W - 2 * M); }
+  var svg = '<svg class="gt" width="' + W + '" height="132" role="img" aria-label="Guide positions along ' + esc(r[6]) + '"><text x="' + M + '" y="12">+ strand guides</text><text x="' + M + '" y="126">− strand guides</text><line class="ax" x1="' + M + '" x2="' + (W - M) + '" y1="66" y2="66"/>';
+  if (G.exons) G.exons.forEach(function (e) { var x1 = X(Math.max(e[0], o0)), x2 = X(Math.min(e[1], o1) + 1); svg += '<rect class="ex" x="' + x1.toFixed(1) + '" y="60" width="' + Math.max(1.5, x2 - x1).toFixed(1) + '" height="12" rx="2"/>'; });
+  else svg += '<rect class="ex" x="' + M + '" y="60" width="' + (W - 2 * M) + '" height="12" rx="2"/>';
+  shown.forEach(function (i) { var g = L[i], x = X(g.cut + 0.5).toFixed(1), y1 = g.gs ? 18 : 78, y2 = g.gs ? 56 : 116;
+    svg += '<line class="tk ' + (g.e === 1 ? 'u' : 'm') + (i === S.gsel ? ' on' : '') + '" data-gi="' + i + '" x1="' + x + '" x2="' + x + '" y1="' + y1 + '" y2="' + y2 + '"><title>' + esc(g.seq + ' ' + g.pam + ' · ' + D.chroms[r[0]][0] + ':' + fmt(g.cut)) + '</title></line>'; });
+  svg += '<text x="' + M + '" y="86" style="display:none"></text></svg>';
+  h += '<div class="gtrack">' + svg + '</div><div class="note" style="margin:-4px 0 12px">Ticks mark the cut site. Blue guides match one site in this genome, orange guides match several. Gray boxes are exons' + (G.exons ? '' : ' (single-exon gene)') + '.</div>';
+  /* table */
+  var rows = shown.slice(0, S.gmax).map(function (i) { var g = L[i], pm = g.pam;
+    return '<tr class="' + (i === S.gsel ? 'gsel' : '') + '" data-grow="' + i + '"><td>' + (i + 1) + '</td><td>' + (g.gs ? '+' : '−') + ' <span style="color:var(--muted)">' + (g.rev ? 'antisense' : 'sense') + '</span></td><td class="gs">' + g.seq + ' <span class="pam">' + esc(pm) + '</span></td><td class="mono">' + esc(D.chroms[r[0]][0]) + ':' + fmt(g.cut) + '</td><td>' + g.gc + '%</td><td>' + gtag(g) + '</td><td>' + (g.sd == null ? '' : fmt(Math.max(0, g.sd - 1))) + '</td><td>' + (g.t4 ? '<span class="tag m">TTTT</span> ' : '') + (g.inex === false ? '<span class="tag">intron</span>' : '') + '</td><td><button class="btn sm" type="button" data-cg="' + i + '">Copy</button></td></tr>'; }).join('');
+  h += '<div class="tablewrap gwrap"><table><thead><tr><th>#</th><th>Strand</th><th>Guide + PAM</th><th>Cut after</th><th>GC</th><th>Genome-wide</th><th>Other seed sites</th><th>Notes</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="9">No guides pass the filters.</td></tr>') + '</tbody></table></div>';
+  if (shown.length > S.gmax) h += '<button type="button" class="more" id="gmore" style="margin-left:0;width:100%">Show more (' + fmt(shown.length - S.gmax) + ' left)</button>';
+  h += '<p class="note">Genome-wide counts are perfect 20 nt matches followed by NGG on either strand in ' + esc(ASM[S.asm].name) + ', counting the guide itself. “Other seed sites” are other NGG sites that share the 12 nt next to the PAM, a rough warning for off-target cutting. Mismatches beyond the seed and NAG PAMs are not scored, and there are no efficiency scores. Only guides whose 20 nt and PAM both lie inside the sequence shown above are listed, so guides that start in the flanking DNA are missing for short genes. ' + (S.asm === 'z11' ? 'The GRCz11 file includes alt and unplaced scaffolds that repeat primary sequence, so many guides count as multi-site there. ' : '') + 'Check finalists in CRISPOR or CHOPCHOP.</p>';
+  host.innerHTML = h;
+}
+
+
+/* ---------- human match by sequence ---------- */
+var OMD = null;
+function getOmim() { if (!OMD) OMD = fetch('data/hs_omim.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).catch(function () { return {}; }); return OMD; }
+var PMC = {}, PMPRE = null;
+function pmName(r) {
+  var nm = r[6], d = r[7] || '';
+  if (/^LOC\d+$/.test(nm) && d && !/^uncharacterized/i.test(d)) {
+    var t = (/RNA/.test(d) && !/ribosomal/i.test(d)) ? d.split(/\s+/).filter(function (x) { return /^[A-Za-z][\w\-\/]*\d/.test(x); })[0] : null;
+    nm = t || d;
+  }
+  return nm;
+}
+function pmTerm(r) { return '"' + pmName(r) + '"[All Fields] AND zebrafish[All Fields]'; }
+function pmPre() {
+  if (!PMPRE) PMPRE = fetch('data/pubmed.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return {}; });
+  return PMPRE;
+}
+function pmFetch(r) {
+  var term = pmTerm(r), name = pmName(r);
+  if (!PMC[term]) PMC[term] = pmPre().then(function (pre) {
+    if (pre.counts && name in pre.counts) { if (pre.counts[name] === null) throw new Error('unreliable'); return pre.counts[name]; }
+    return fetch('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&rettype=count&term=' + encodeURIComponent(term)).then(function (x) { if (!x.ok) throw new Error('HTTP ' + x.status); return x.json(); }).then(function (j) { return +j.esearchresult.count; });
+  });
+  return PMC[term];
+}
+function addPubmed() {
+  var me = S.n, asm = S.asm, r = ncRow(cur(), me), term = pmTerm(r), el = $('pmBtn'); if (!el) return;
+  pmFetch(r).then(function (c) {
+    if (S.n !== me || S.asm !== asm) return; el = $('pmBtn'); if (!el) return;
+    el.textContent = 'PubMed (' + c.toLocaleString() + ')';
+    el.title = 'PubMed search: ' + term + ' · ' + c.toLocaleString() + (c === 1 ? ' paper' : ' papers') + ' found';
+    pmPre().then(function (pre) {
+      var b2 = $('pmBtn'); if (!b2 || S.n !== me || S.asm !== asm) return;
+      var saved = pre.counts && pmName(r) in pre.counts, when = saved && pre.date ? new Date(pre.date + 'T12:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'today';
+      b2.title += ' (as of ' + when + ')';
+    });
+  }).catch(function () { var e2 = $('pmBtn'); if (e2) e2.title = 'PubMed search: ' + term + ' (the count could not be loaded here; the link still works)'; });
+}
+function addOmimMatch() {
+  var me = S.n, asm = S.asm;
+  Promise.all([loadOrth(asm), getOmim()]).then(function (a) {
+    if (S.n !== me || S.asm !== asm) return;
+    var v = a[0].res[me], OM = a[1], host = $('hlinks'); if (!v || v[5] !== 1 || !host) return;
+    var m = OM[v[0]]; if (!m) return;
+    if (host.querySelector('[data-omim="' + v[0] + '"]')) return;
+    var curated = (orthFor(ncRow(cur(), me)) || { genes: [] }).genes.some(function (g) { return g[0] === v[0] && g[1]; });
+    if (curated) return;
+    var href = m.length === 1 ? 'https://www.omim.org/entry/' + m[0] : 'https://www.omim.org/search?search=' + encodeURIComponent(v[0]);
+    var el = document.createElement('a'); el.className = 'btn'; el.target = '_blank'; el.rel = 'noopener'; el.href = href; el.setAttribute('data-omim', v[0]);
+    el.title = 'Best human match by sequence: ' + v[0] + ' (' + v[2].toFixed(0) + '% identity over ' + fmt(v[11]) + ' nt). OMIM ' + m.join(', ');
+    el.textContent = 'OMIM ' + v[0] + ' · ' + m[0];
+    var cp = $('copyLocus'); host.insertBefore(el, cp);
+  }).catch(function () {});
+}
+var ORTHD = {};
+function loadOrth(key) { if (!ORTHD[key]) ORTHD[key] = fetch('data/' + key + '/orth.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); return ORTHD[key]; }
+function renderSeqOrth() {
+  var host = $('seqorth'); if (!host) return;
+  var D = cur(), n = S.n, asm = S.asm, r = ncRow(D, n), b = D.bts[r[4]], h;
+  var head = '<h2>Human match by sequence <small>local alignment against human RefSeq non-coding RNAs</small></h2>';
+  if (b === 'tRNA') { host.innerHTML = head + '<div class="empty">tRNA genes are not compared yet. The human RefSeq transcript file has no tRNA sequences.</div>'; return; }
+  loadOrth(asm).then(function (O) {
+    if (S.n !== n || S.asm !== asm || !$('seqorth')) return;
+    var v = O.res[n];
+    if (!v) { host.innerHTML = head + '<div class="empty">This gene was not compared. Genes need a sequence of 30 to 12,000 nt.</div>'; return; }
+    if (!v[5]) {
+      host.innerHTML = head + '<div class="empty">No significant match among ' + fmt(O.nRef) + ' human non-coding transcripts. ' + (v[0] ? 'The best local alignment (' + esc(v[0]) + ', ' + v[2].toFixed(0) + '% identity over ' + fmt(v[11]) + ' nt) scores no higher than shuffled-sequence controls.' : 'No seed match was found.') + ' Many lncRNAs and species-specific RNAs have no detectable sequence similarity across vertebrates, so this is a result, not missing data.</div>'; return; }
+    var id = v[2], hc = Math.min(100, v[3]), qc = Math.min(100, v[10]), cv = Math.max(hc, qc), strong = id >= 85 && cv >= 80, mod = id >= 70 && cv >= 60;
+    var lab = v[5] === 2 ? '<span class="tag weak">suggestive, not significant</span>' : strong ? '<span class="tag strong">strong similarity</span>' : mod ? '<span class="tag">moderate similarity</span>' : '<span class="tag weak">partial similarity</span>';
+    h = head + '<div class="simgrid"><div><div class="l">Best human match</div><div class="v"><a target="_blank" rel="noopener" href="https://www.ncbi.nlm.nih.gov/gene/?term=' + encodeURIComponent(v[0]) + '+AND+human%5Borgn%5D">' + esc(v[0]) + '</a></div><div style="margin-top:4px">' + lab + ' <a class="btn sm" target="_blank" rel="noopener" href="https://www.ncbi.nlm.nih.gov/nuccore/' + encodeURIComponent(v[1]) + '">' + esc(v[1]) + '</a></div></div>' +
+      '<div><div class="l">Identity in aligned region</div><div class="v">' + id.toFixed(1) + '%</div><div class="simbar"><i style="width:' + Math.min(100, id) + '%"></i></div><div class="note" style="margin:4px 0 0">' + fmt(v[11]) + ' nt aligned</div></div>' +
+      '<div><div class="l">Coverage of this zebrafish gene</div><div class="v">' + qc.toFixed(0) + '%</div><div class="simbar cov"><i style="width:' + qc + '%"></i></div></div>' +
+      '<div><div class="l">Coverage of the human gene</div><div class="v">' + hc.toFixed(0) + '%</div><div class="simbar cov"><i style="width:' + hc + '%"></i></div></div></div>';
+    if (v[7] && v[9] >= 20) h += '<p class="note" style="margin-top:0">Runner-up: <b>' + esc(v[7]) + '</b>, ' + v[8].toFixed(1) + '% identity.' + (v[8] >= id - 2 ? ' The two are close, so a copy-level assignment is ambiguous.' : '') + '</p>';
+    h += '<p class="note">Seed (11 nt) and banded Smith-Waterman alignment (match +2, mismatch −3, gap −4) of this gene\'s first transcript against ' + fmt(O.nRef) + ' human RefSeq non-coding transcripts (GRCh38.p14, NR_ records). It reports the best single aligned block. A hit is significant when its score beats the best of shuffled-sequence controls of similar length and it spans 30 nt or more. “Suggestive” means it beats 95% of the controls but not all of them, which can happen for short, diverged but real orthologs such as U4atac; confirm it another way. Identity is over the aligned block only, so read it with both coverage values: a long gene can share one short conserved block. Human families such as U1, U2, U6, 5S rRNA and the 45S rRNA precursor have many copies, so the best hit is one member of the family.</p>';
+    host.innerHTML = h;
+  }).catch(function () { var e = $('seqorth'); if (e) e.remove(); });
+}
+
+/* ---------- Morpholino design ---------- */
+var MOD = {}, MAT = null;
+function getMo(key, n) {
+  var D = DATA[key], per = D.meta.shard, sh = Math.floor(n / per), k = key + ':' + sh;
+  if (!MOD[k]) MOD[k] = fetch('data/' + key + '/mo_' + sh + '.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  return MOD[k].then(function (arr) { return arr[n % per] || ''; });
+}
+function getMature() { if (!MAT) MAT = fetch('data/dre_mature.json').then(function (r) { return r.json(); }); return MAT; }
+function moMetrics(tgt) {
+  var o = revcomp(tgt), L = o.length, g = 0, run = 0, mx = 0, gc = 0;
+  for (var i = 0; i < L; i++) { var c = o[i]; if (c === 'G' || c === 'C') gc++; if (c === 'G') { g++; run++; if (run > mx) mx = run; } else run = 0; }
+  var hb = { AT: 2, TA: 2, GC: 3, CG: 3 }, best = 0;
+  for (var a = 0; a < L; a++) for (var b = a + 4; b < L; b++) {
+    var sum = 0, k = 0;
+    while (a + k < b - k - 3) { var h = hb[o[a + k] + o[b - k]]; if (!h) break; sum += h; k++; }
+    if (sum > best) best = sum;
+  }
+  var gcp = gc / L * 100;
+  return { oligo: o, gc: gcp, g: g, grun: mx, self: best, pass: gcp >= 40 && gcp <= 60 && mx < 4 && g <= 9 && best <= 16 };
+}
+function moRef(item) { var t = item.t && item.t[0]; if (t) return { s: t[3], what: 'spliced transcript' }; if (item.g) return { s: item.g, what: 'genomic span' }; return null; }
+function moRegions(item, r, seq, mature) {
+  var regs = [], b = cur().bts[r[4]], i, m;
+  if (b === 'miRNA' && mature) Object.keys(mature).forEach(function (nm) { var p = seq.indexOf(mature[nm]); if (p >= 0) regs.push({ a: p, b: p + mature[nm].length, k: 'm', label: 'mature ' + nm }); });
+  if (b === 'snRNA' && !/^U6/i.test(r[7] || '')) { var re = /[AG]AT{3,6}G[AG]/g; while ((m = re.exec(seq))) regs.push({ a: m.index, b: m.index + m[0].length, k: 's', label: 'Sm-site motif' }); }
+  regs.push({ a: 0, b: Math.min(seq.length, 25), k: 'e', label: '5′ end' }); regs.push({ a: Math.max(0, seq.length - 25), b: seq.length, k: 'e', label: '3′ end' });
+  return regs;
+}
+function spliceTargets(item, r) {
+  var t = item.t && item.t[0]; if (!t || t[2].indexOf(',') < 0 || !item.g) return [];
+  var g = item.g, plus = r[3] === 1, ex = t[2].split(',').map(function (e) { var q = e.split('-'), s0 = +q[0], e0 = +q[1]; return plus ? [s0 - r[1], e0 - r[1]] : [r[2] - e0, r[2] - s0]; }).sort(function (x, y) { return x[0] - y[0]; });
+  var out = [];
+  for (var k = 0; k < ex.length - 1; k++) {
+    var end = ex[k][1], st = ex[k + 1][0];
+    if (end - 11 >= 0 && end + 14 <= g.length) out.push({ name: 'Exon ' + (k + 1) + ' donor', kind: 'splice donor', tgt: g.slice(end - 11, end + 14), site: g.slice(end + 1, end + 3) === 'GT', c: end + 1, ex: ex });
+    if (st - 13 >= 0 && st + 12 <= g.length) out.push({ name: 'Exon ' + (k + 2) + ' acceptor', kind: 'splice acceptor', tgt: g.slice(st - 13, st + 12), site: g.slice(st - 2, st) === 'AG', c: st, ex: ex });
+  }
+  return { rows: out, nex: ex.length };
+}
+function buildMo() {
+  var D = cur(), n = S.n, r = ncRow(D, n), asm = S.asm;
+  S.momax = 40; S.mosel = -1; S.mo = null;
+  var ref = S.item ? moRef(S.item) : null;
+  if (!ref) { renderMo(); return; }
+  var seq = ref.s, L = seq.length, tiles = [];
+  if (L >= 25 && L <= 3000) for (var i = 0; i + 25 <= L; i++) { var tg = seq.slice(i, i + 25); if (/[^ACGT]/.test(tg)) continue; var m = moMetrics(tg); m.i = i; m.tgt = tg; m.spec = null; tiles.push(m); }
+  var sp = spliceTargets(S.item, r), splice = (sp.rows || []).map(function (x) { var m = moMetrics(x.tgt); m.name = x.name; m.kind = x.kind; m.tgt = x.tgt; m.site = x.site; m.c = x.c; m.ex = x.ex; return m; });
+  S.mo = { nospec: !(S.item.t && S.item.t.length && L <= 1000), tiles: tiles, splice: splice, nex: sp.nex || 0, ref: ref, regs: [], counted: false };
+  getMature().catch(function () { return null; }).then(function (mat) {
+    if (S.n !== n || S.asm !== asm || !S.mo) return;
+    S.mo.regs = moRegions(S.item, r, seq, mat);
+    S.mo.tiles.forEach(function (t) { t.fl = []; t.hot = false; S.mo.regs.forEach(function (g) { if (t.i < g.b && t.i + 25 > g.a) { if (g.k !== 'e') t.hot = true; var inside = t.i <= g.a && t.i + 25 >= g.b; t.fl.push((inside ? 'covers ' : 'overlaps ') + g.label); } }); });
+    renderMo();
+    if (!S.mo.nospec) getMo(asm, n).then(function (str) {
+      if (S.n !== n || S.asm !== asm || !S.mo || str.length !== L - 24) return;
+      S.mo.tiles.forEach(function (t) { var c = str.charAt(t.i); t.spec = c === '.' ? null : +c; }); S.mo.counted = true; renderMo();
+    }).catch(function () {});
+  });
+}
+function moScore(t) { return (t.pass ? 0 : 1000) + (t.spec === 0 ? 0 : t.spec == null ? 50 : 100 + t.spec) - (t.hot ? 30 : 0) + Math.abs(t.gc - 50); }
+function moContext(t) {
+  var s = S.mo.ref.s;
+  if (t.kind) { var g = S.item.g, a = Math.max(0, t.c - 25), b = Math.min(g.length, t.c + 25), out = '';
+    for (var k = a; k < b; k++) { var inEx = t.ex.some(function (e) { return k >= e[0] && k <= e[1]; }); out += inEx ? g[k] : g[k].toLowerCase(); } return out; }
+  var a2 = Math.max(0, t.i - 12), b2 = Math.min(s.length, t.i + 25 + 13);
+  return s.slice(a2, t.i) + s.slice(t.i, t.i + 25).toLowerCase() + s.slice(t.i + 25, b2);
+}
+function specTag(t) { if (!S.mo.ref || t.kind || S.mo.nospec) return '<span style="color:var(--muted)">not computed</span>'; if (t.spec == null) return '<span style="color:var(--muted)">' + (S.mo.counted ? '–' : '…') + '</span>'; return t.spec === 0 ? '<span class="tag ok">unique</span>' : '<span class="tag bad">' + t.spec + (t.spec >= 9 ? '+' : '') + ' other' + (t.spec > 1 ? 's' : '') + '</span>'; }
+function renderMo() {
+  var host = $('mocard'); if (!host) return;
+  var D = cur(), r = ncRow(D, S.n), b = D.bts[r[4]], M = S.mo, f = S.mof;
+  var h = '<h2>Morpholino design <small>antisense oligo, 25-mer, steric block</small></h2>';
+  h += '<p class="mnote">A Morpholino binds RNA and blocks what binds there; it does not cut it. Each oligo below is the reverse complement of a 25 nt target window, written 5′→3′. Non-coding RNAs have no start codon, so translation blocking does not apply. ' +
+    (b === 'miRNA' ? 'For a miRNA, block the mature sequence or the Drosha and Dicer processing sites on the hairpin (the approach in Kloosterman et al. 2007). ' : '') +
+    'Use two non-overlapping oligos, a mismatch control, and a rescue where possible.</p>';
+  if (!M) { host.innerHTML = h + '<div class="empty">No transcript or genomic sequence is embedded for this gene.</div>'; return; }
+  var hasT = M.tiles.length > 0, rows = [];
+  if (!hasT && !M.splice.length) { host.innerHTML = h + '<div class="empty">' + (M.ref.s.length < 25 ? 'The sequence is shorter than 25 nt.' : 'The transcript is longer than 3,000 nt, so tiling is not shown. Use a splice-blocking oligo or a Cas9 guide.') + '</div>'; return; }
+  var cand = M.tiles.filter(function (t) { return (!f.pass || t.pass) && (!f.uniq || t.spec === 0) && (!f.flag || t.hot); });
+  if (f.sort === 'best') cand = cand.slice().sort(function (a, c) { return moScore(a) - moScore(c) || a.i - c.i; });
+  var nPass = M.tiles.filter(function (t) { return t.pass; }).length, nUniq = M.tiles.filter(function (t) { return t.pass && t.spec === 0; }).length;
+  h += '<div class="gsum"><span>Windows <b>' + fmt(M.tiles.length) + '</b></span><span>Pass design rules <b>' + fmt(nPass) + '</b></span>' + (M.counted ? '<span>Pass and unique in transcriptome <b>' + fmt(nUniq) + '</b></span>' : (M.nospec ? '<span>Transcriptome check <b>not computed</b> (' + (M.ref.s.length > 1000 ? 'over 1,000 nt' : 'no transcript record') + ')</span>' : '<span>Counting transcriptome matches…</span>')) + '<span>Source <b>' + esc(M.ref.what) + '</b>, ' + fmt(M.ref.s.length) + ' nt</span></div>';
+  if (hasT) {
+    h += '<div class="mtools"><label class="chk"><input type="checkbox" id="mf-pass"' + (f.pass ? ' checked' : '') + '> Pass design rules only</label><label class="chk"><input type="checkbox" id="mf-uniq"' + (f.uniq ? ' checked' : '') + '> Unique in transcriptome only</label><label class="chk"><input type="checkbox" id="mf-flag"' + (f.flag ? ' checked' : '') + '> Over mature miRNA or Sm site only</label>' +
+      '<label class="chk">Sort <select id="mf-sort"><option value="best"' + (f.sort === 'best' ? ' selected' : '') + '>Best first</option><option value="pos"' + (f.sort === 'pos' ? ' selected' : '') + '>Position</option></select></label></div>';
+    var box = host, W = Math.max(320, (box.clientWidth || 900) - 42), Mg = 8, Ls = M.ref.s.length;
+    function X(p) { return Mg + p / Ls * (W - 2 * Mg); }
+    var svg = '<svg class="mt" width="' + W + '" height="74" role="img" aria-label="Candidate oligo positions"><rect class="tr" x="' + Mg + '" y="40" width="' + (W - 2 * Mg) + '" height="10" rx="2"/>';
+    M.regs.forEach(function (g) { svg += '<rect class="reg ' + g.k + '" x="' + X(g.a).toFixed(1) + '" y="38" width="' + Math.max(2, X(g.b) - X(g.a)).toFixed(1) + '" height="14" rx="2"><title>' + esc(g.label) + '</title></rect>'; });
+    cand.slice(0, 1500).forEach(function (t) { var x = X(t.i + 12.5).toFixed(1); svg += '<line class="tk' + (t.pass ? '' : ' bad') + (M.mosel === t.i ? ' on' : '') + '" data-ti="' + t.i + '" x1="' + x + '" x2="' + x + '" y1="8" y2="34"><title>nt ' + (t.i + 1) + '–' + (t.i + 25) + '</title></line>'; });
+    svg += '<text x="' + Mg + '" y="68">transcript nt 1 to ' + fmt(Ls) + ' · marks show centers of the windows listed below · yellow: mature miRNA · red: Sm-site motif · teal: transcript ends</text></svg>';
+    h += '<div class="gtrack">' + svg + '</div>';
+    var body = cand.slice(0, S.momax).map(function (t) {
+      return '<tr class="' + (M.mosel === t.i ? 'gsel' : '') + '" data-mrow="' + t.i + '"><td class="mono">' + (t.i + 1) + '–' + (t.i + 25) + '</td><td class="mo">' + t.oligo + '</td><td>' + t.gc.toFixed(0) + '%</td><td>' + t.g + ' G, run ' + t.grun + '</td><td>' + t.self + '</td><td>' + (t.pass ? '<span class="tag ok">pass</span>' : '<span class="tag bad">fail</span>') + '</td><td>' + specTag(t) + '</td><td>' + esc((t.fl || []).join('; ')) + '</td><td><button class="btn sm" type="button" data-mcopy="' + t.i + '">Copy oligo</button> <button class="btn sm" type="button" data-mctx="' + t.i + '">Copy target context</button></td></tr>'; }).join('');
+    h += '<div class="tablewrap mowrap"><table><thead><tr><th>Target nt</th><th>Oligo 5′→3′</th><th>GC</th><th>G content</th><th>Self H-bonds</th><th>Rules</th><th>Transcriptome</th><th>Region</th><th></th></tr></thead><tbody>' + (body || '<tr><td colspan="9">No windows pass the filters.</td></tr>') + '</tbody></table></div>';
+    if (cand.length > S.momax) h += '<button type="button" class="more" id="momore" style="margin-left:0;width:100%">Show more (' + fmt(cand.length - S.momax) + ' left)</button>';
+  }
+  if (M.splice.length) {
+    h += '<h2 style="margin-top:20px;font-size:15px">Splice-blocking oligos <small>' + M.nex + ' exons</small></h2><p class="mnote">Each oligo spans an exon–intron boundary (12 nt of exon and 13 nt of intron at a donor site, 13 nt of intron and 12 nt of exon at an acceptor site). Skipping an exon usually needs a gene with at least 3 exons, and blocking the first or last exon junction tends to cause intron inclusion (Gene Tools guidance). Whether a spliced lncRNA loses function after a splicing change is not known, so check the product by RT-PCR.</p>';
+    h += '<div class="tablewrap"><table><thead><tr><th>Site</th><th>Oligo 5′→3′</th><th>GC</th><th>G content</th><th>Self H-bonds</th><th>Rules</th><th>GT / AG</th><th></th></tr></thead><tbody>' + M.splice.map(function (t, k) {
+      return '<tr><td>' + esc(t.name) + '</td><td class="mo">' + t.oligo + '</td><td>' + t.gc.toFixed(0) + '%</td><td>' + t.g + ' G, run ' + t.grun + '</td><td>' + t.self + '</td><td>' + (t.pass ? '<span class="tag ok">pass</span>' : '<span class="tag bad">fail</span>') + '</td><td>' + (t.site ? '<span class="tag ok">yes</span>' : '<span class="tag bad">no</span>') + '</td><td><button class="btn sm" type="button" data-scopy="' + k + '">Copy oligo</button> <button class="btn sm" type="button" data-sctx="' + k + '">Copy target context</button></td></tr>'; }).join('') + '</tbody></table></div>';
+  }
+  h += '<p class="note"><b>Design rules</b> (Gene Tools): 25-mer, 40–60% GC, no run of 4 or more G, at most 9 G in total, and no more than 16 contiguous intramolecular hydrogen bonds. “Transcriptome” counts other RefSeq transcripts of ' + esc(ASM[S.asm].name) + ' that contain the same 25 nt, so “unique” means no other transcript matches exactly; partial matches are not scored. “Copy target context” gives about 50 nt around the site with the site in lowercase (splice sites: exon uppercase, intron lowercase), the format Gene Tools asks for when you order a custom oligo. Gene Tools also checks the oligo, so treat these as candidates.</p>';
+  host.innerHTML = h;
+}
+
+/* ---------- RNA folding: simplified Turner-2004 nearest-neighbor MFE (Zuker) ---------- */
+var Fold = (function () {
+  var ST = {};
+  function add(k, v) { ST[k] = v; ST[k[4] + k[3] + '/' + k[1] + k[0]] = v; }
+  [['AA/UU', -0.93], ['AU/UA', -1.10], ['UA/AU', -1.33], ['CU/GA', -2.08], ['CA/GU', -2.11], ['GU/CA', -2.24], ['GA/CU', -2.35], ['CG/GC', -2.36], ['GG/CC', -3.26], ['GC/CG', -3.42]].forEach(function (x) { add(x[0], x[1]); });
+  var PAIRS = { AU: 1, UA: 1, CG: 1, GC: 1, GU: 1, UG: 1 };
+  var HP = [0, 0, 0, 5.4, 5.6, 5.7, 5.4, 6.0, 5.5, 6.4], BU = [0, 3.8, 2.8, 3.2, 3.6, 4.0, 4.4, 4.59, 4.7, 4.8, 4.9], IL = [0, 0, 0.9, 2.4, 1.1, 2.0, 2.0, 2.2, 2.3, 2.4, 2.5];
+  var RT = 1.07856, MLA = 9.3, MLB = 0.0, MLC = -0.9, INF = 1e9;
+  function fold(seq0) {
+    var s = seq0.toUpperCase().replace(/T/g, 'U'), N = s.length, W1 = N + 1;
+    function can(i, j) { return PAIRS[s[i] + s[j]] === 1; }
+    function au(i, j) { var p = s[i] + s[j]; return (p === 'AU' || p === 'UA' || p === 'GU' || p === 'UG') ? 0.45 : 0; }
+    function cl(i, j) { var p = s[i] + s[j]; return (p === 'AU' || p === 'UA' || p === 'GU' || p === 'UG') ? 0.7 : 0; }
+    function lg(tab, n, base) { return n < tab.length ? tab[n] : tab[tab.length - 1] + RT * Math.log(n / (tab.length - 1)); }
+    function hairpin(i, j) { var n = j - i - 1; if (n < 3) return INF; var e = n <= 9 ? HP[n] : HP[9] + RT * Math.log(n / 9); return e + (n === 3 ? au(i, j) : -0.8); }
+    function stack(i, j) { var e = ST[s[i] + s[i + 1] + '/' + s[j] + s[j - 1]]; return e === undefined ? -1.0 : e; }
+    function interior(i, j, p, q) {
+      var n1 = p - i - 1, n2 = j - q - 1;
+      if (n1 === 0 && n2 === 0) return stack(i, j);
+      if (n1 === 0 || n2 === 0) { var n = n1 + n2; if (n === 1) return BU[1] + stack(i, j); return lg(BU, n) + au(i, j) + au(p, q); }
+      var t = n1 + n2, e = t <= 10 ? IL[t] : IL[10] + RT * Math.log(t / 10);
+      return e + Math.min(3.0, 0.6 * Math.abs(n1 - n2)) + cl(i, j) + cl(p, q);
+    }
+    var V = new Float64Array(W1 * W1).fill(INF), WM = new Float64Array(W1 * W1).fill(INF), W = new Float64Array(W1 + 1);
+    function ix(i, j) { return i * W1 + j; }
+    for (var d = 4; d < N; d++) {
+      for (var i = 0; i + d < N; i++) {
+        var j = i + d, v = INF;
+        if (can(i, j)) {
+          v = hairpin(i, j);
+          for (var p = i + 1; p <= i + 31 && p < j - 4; p++) {
+            for (var q = j - 1; q > p + 3; q--) {
+              var u = (p - i - 1) + (j - q - 1); if (u > 30) break;
+              var vp = V[ix(p, q)]; if (vp >= INF) continue;
+              var e = vp + interior(i, j, p, q); if (e < v) v = e;
+            }
+          }
+          var mlbest = INF;
+          for (var k = i + 5; k < j - 5; k++) { var e2 = WM[ix(i + 1, k)] + WM[ix(k + 1, j - 1)]; if (e2 < mlbest) mlbest = e2; }
+          if (mlbest < INF) { var e3 = mlbest + MLA + MLC + au(i, j); if (e3 < v) v = e3; }
+        }
+        V[ix(i, j)] = v;
+        var wm = INF;
+        if (v < INF) wm = v + MLC + au(i, j);
+        var a1 = WM[ix(i + 1, j)] + MLB; if (a1 < wm) wm = a1;
+        var a2 = WM[ix(i, j - 1)] + MLB; if (a2 < wm) wm = a2;
+        for (var k2 = i + 5; k2 < j - 4; k2++) { var a3 = WM[ix(i, k2)] + WM[ix(k2 + 1, j)]; if (a3 < wm) wm = a3; }
+        WM[ix(i, j)] = wm;
+      }
+    }
+    W[0] = 0;
+    for (var jj = 1; jj <= N; jj++) {
+      var w = W[jj - 1];
+      for (var ii = 0; ii < jj - 4; ii++) { var vv = V[ix(ii, jj - 1)]; if (vv < INF) { var c = W[ii] + vv + au(ii, jj - 1); if (c < w) w = c; } }
+      W[jj] = w;
+    }
+    var pt = new Array(N).fill(-1), TOL = 1e-6;
+    function tbV(i, j) {
+      pt[i] = j; pt[j] = i; var e = V[ix(i, j)];
+      if (Math.abs(hairpin(i, j) - e) < TOL) return;
+      for (var p = i + 1; p <= i + 31 && p < j - 4; p++) for (var q = j - 1; q > p + 3; q--) {
+        var u = (p - i - 1) + (j - q - 1); if (u > 30) break;
+        var vp = V[ix(p, q)]; if (vp >= INF) continue;
+        if (Math.abs(vp + interior(i, j, p, q) - e) < TOL) { tbV(p, q); return; }
+      }
+      for (var k = i + 5; k < j - 5; k++) if (Math.abs(WM[ix(i + 1, k)] + WM[ix(k + 1, j - 1)] + MLA + MLC + au(i, j) - e) < TOL) { tbWM(i + 1, k); tbWM(k + 1, j - 1); return; }
+    }
+    function tbWM(i, j) {
+      var e = WM[ix(i, j)];
+      if (V[ix(i, j)] < INF && Math.abs(V[ix(i, j)] + MLC + au(i, j) - e) < TOL) { tbV(i, j); return; }
+      if (Math.abs(WM[ix(i + 1, j)] + MLB - e) < TOL) { tbWM(i + 1, j); return; }
+      if (Math.abs(WM[ix(i, j - 1)] + MLB - e) < TOL) { tbWM(i, j - 1); return; }
+      for (var k = i + 5; k < j - 4; k++) if (Math.abs(WM[ix(i, k)] + WM[ix(k + 1, j)] - e) < TOL) { tbWM(i, k); tbWM(k + 1, j); return; }
+    }
+    var jt = N;
+    while (jt > 0) {
+      if (Math.abs(W[jt] - W[jt - 1]) < TOL) { jt--; continue; }
+      var found = false;
+      for (var it = 0; it < jt - 4; it++) { var vv2 = V[ix(it, jt - 1)]; if (vv2 < INF && Math.abs(W[it] + vv2 + au(it, jt - 1) - W[jt]) < TOL) { tbV(it, jt - 1); jt = it; found = true; break; } }
+      if (!found) break;
+    }
+    var db = pt.map(function (q, k) { return q < 0 ? '.' : q > k ? '(' : ')'; }).join('');
+    return { pt: pt, db: db, energy: W[N], seq: s };
+  }
+  return { fold: fold };
+})();
+
+/* ---------- assembly status: what is new relative to earlier genomes ---------- */
+function inAsm(key, r) { var D = DATA[key]; return !!((r[5] && D.byId.get(r[5])) || D.byName.get(r[6].toLowerCase())); }
+function ensureNew() {
+  var key = S.asm; if (key === 'z11') return Promise.resolve();
+  return loadAsm('z11').then(function () {
+    var D = DATA[key]; if (D.isNew) return;
+    D.isNew = new Uint8Array(D.nc.length); D.newCount = 0;
+    for (var n = 0; n < D.nc.length; n++) { var r = D.rows[D.nc[n]]; if (!inAsm('z11', r)) { D.isNew[n] = 1; D.newCount++; } }
+  });
+}
+function setupNew() {
+  var w = $('newwrap'), key = S.asm; w.hidden = key === 'z11'; $('newonly').checked = false;
+  if (key === 'z11') return;
+  $('newlbl').textContent = 'Only genes with no GRCz11 match';
+  ensureNew().then(function () { if (S.asm === key) $('newlbl').textContent = 'Only genes with no GRCz11 match (' + fmt(DATA[key].newCount) + ')'; });
+}
+function famKey(D, r) {
+  var d = r[7]; if (!d || /^uncharacterized/i.test(d)) return null;
+  return D.bts[r[4]] + '|' + d.toLowerCase().replace(/-\d+$/, '');
+}
+function famOf(D, n) {
+  if (!D.fam) { D.fam = new Map(); for (var i = 0; i < D.nc.length; i++) { var k = famKey(D, ncRow(D, i)); if (k) { var l = D.fam.get(k); if (!l) D.fam.set(k, l = []); l.push(i); } } }
+  var key = famKey(D, ncRow(D, n)); if (!key) return null;
+  var m = D.fam.get(key); return m && m.length > 1 ? { key: key, members: m } : null;
+}
+function renderFamily() {
+  var host = $('famcard'); if (!host) return;
+  var me = S.n, asm = S.asm, D = cur(), f = famOf(D, me);
+  if (!f) { host.hidden = true; return; }
+  var r = ncRow(D, me), lab = r[7].replace(/-\d+$/, '');
+  Promise.all(ORDER.map(loadAsm)).then(function () {
+    if (S.n !== me || S.asm !== asm) return;
+    var chr = {}; f.members.forEach(function (i) { var c = D.chroms[ncRow(D, i)[0]][0]; chr[c] = (chr[c] || 0) + 1; });
+    var cl = Object.keys(chr).sort(function (a, b) { return chr[b] - chr[a]; }), top = cl.slice(0, 8);
+    var h = '<h2>Multi-copy gene family <small>' + esc(D.bts[r[4]]) + ' · ' + esc(lab) + '</small></h2>';
+    h += '<div class="stats"><span>Copies in ' + esc(ASM[asm].name) + ' <b>' + fmt(f.members.length) + '</b></span><span>On <b>' + fmt(cl.length) + '</b> chromosome' + (cl.length > 1 ? 's' : '') + ' or contigs</span></div>';
+    var rows = ORDER.map(function (k) { var Dk = DATA[k]; famOf(Dk, 0); var m = Dk.fam.get(f.key); return '<span' + (k === asm ? ' style="font-weight:700"' : '') + '>' + esc(ASM[k].name) + ' <b>' + fmt(m ? m.length : 0) + '</b></span>'; }).join('');
+    h += '<p class="mnote" style="margin:0 0 6px">Copies in each assembly (same biotype and annotation label):</p><div class="stats">' + rows + '</div>';
+    h += '<p class="mnote" style="margin:10px 0 6px">Where the copies are: ' + top.map(function (c) { return esc(c) + ' <b>' + fmt(chr[c]) + '</b>'; }).join(' · ') + (cl.length > top.length ? ' · …' : '') + '</p>';
+    h += '<div class="links"><button class="btn" type="button" id="famList">Search the gene list for this label</button></div>';
+    h += '<p class="note">A family here means genes with the same biotype and the same annotation label, with a trailing copy number ignored (for example 5S ribosomal RNA or U6 spliceosomal RNA). It is a grouping by name, not a phylogenetic family, and copy counts depend on how each annotation release labels and splits genes.</p>';
+    host.innerHTML = h; host.hidden = false; host._label = r[7];
+  }).catch(function () {});
+}
+function renderBadges() {
+  var host = $('badges'); if (!host) return;
+  var me = S.n, asm = S.asm, others = ORDER.filter(function (k) { return k !== asm; });
+  Promise.all(others.map(loadAsm)).then(function () {
+    if (S.n !== me || S.asm !== asm) return;
+    var r = ncRow(cur(), me), mi = ORDER.indexOf(asm), h = '', fm = famOf(cur(), me);
+    if (fm) h += '<button type="button" class="tag fam" id="famBadge" title="Genes with the same biotype and annotation label. Click for details.">Multi-copy family · ' + fmt(fm.members.length) + ' copies</button>';
+    others.forEach(function (k) {
+      if (findOther(k)) return;
+      var earlier = ORDER.indexOf(k) < mi;
+      h += earlier ? '<span class="tag newg" title="No ncRNA gene with this NCBI GeneID or name in the ' + ASM[k].name + ' annotation. It may be new sequence, or an older annotation under a different name.">New vs ' + ASM[k].name + ': no GeneID or name match</span>' : '<span class="tag gone" title="No ncRNA gene with this NCBI GeneID or name in the ' + ASM[k].name + ' annotation.">No match in ' + ASM[k].name + '</span>';
+    });
+    var el = $('badges'); if (el) el.innerHTML = h;
+  }).catch(function () {});
+}
+
+/* ---------- position-level comparison of one gene between assemblies ---------- */
+function alignPos(a, b) {
+  var n = a.length, m = b.length;
+  if (n > 2500 || m > 2500) return null;
+  var prev = new Int32Array(m + 1), cu = new Int32Array(m + 1), dir = new Uint8Array((n + 1) * (m + 1)), W = m + 1;
+  for (var j = 1; j <= m; j++) { prev[j] = -2 * j; dir[j] = 2; }
+  for (var i = 1; i <= n; i++) {
+    cu[0] = -2 * i; dir[i * W] = 1;
+    for (j = 1; j <= m; j++) {
+      var d = prev[j - 1] + (a[i - 1] === b[j - 1] ? 1 : -1), u = prev[j] - 2, l = cu[j - 1] - 2, best = d, dd = 0;
+      if (u > best) { best = u; dd = 1; } if (l > best) { best = l; dd = 2; }
+      cu[j] = best; dir[i * W + j] = dd;
+    }
+    var tmp = prev; prev = cu; cu = tmp;
+  }
+  var st = new Uint8Array(n), i2 = n, j2 = m, match = 0, mism = 0, ins = 0, del = 0, cols = 0;
+  while (i2 > 0 || j2 > 0) {
+    var t = dir[i2 * W + j2]; cols++;
+    if (i2 > 0 && j2 > 0 && t === 0) { if (a[i2 - 1] === b[j2 - 1]) match++; else { st[i2 - 1] = 1; mism++; } i2--; j2--; }
+    else if (i2 > 0 && (j2 === 0 || t === 1)) { st[i2 - 1] = 2; ins++; i2--; }
+    else { del++; j2--; }
+  }
+  return { st: st, mism: mism, ins: ins, del: del, ident: match / cols * 100, n: n, m: m };
+}
+function pickSeq(x, kind) { return kind === 'transcript' ? (x.t[0] ? x.t[0][3] : (x.g || null)) : (x.g || (x.t[0] ? x.t[0][3] : null)); }
+function loadCmp(o) {
+  var me = S.n, asm = S.asm, sel = S.seqSel, others = ORDER.filter(function (k) { return k !== asm; });
+  if (S.cmpRes && S.cmpRes.n === me && S.cmpRes.asm === asm && S.cmpRes.sel === sel) return Promise.resolve(S.cmpRes);
+  var res = { n: me, asm: asm, sel: sel, by: {} };
+  return Promise.all(others.map(loadAsm)).then(function () {
+    return Promise.all(others.map(function (k) {
+      var f = findOther(k);
+      if (!f) { res.by[k] = { state: 'absent' }; return null; }
+      return getSeq(k, f.n).then(function (x) {
+        var s = pickSeq(x, o.kind);
+        if (!s) { res.by[k] = { state: 'noseq', f: f }; return; }
+        var al = alignPos(o.seq, s);
+        res.by[k] = al ? { state: 'ok', f: f, al: al, same: o.seq === s, seq: s } : { state: 'long', f: f, seq: s };
+      }).catch(function () { res.by[k] = { state: 'noseq', f: f }; });
+    }));
+  }).then(function () { if (S.n === me && S.asm === asm && S.seqSel === sel) S.cmpRes = res; return res; });
+}
+function cmpText(k, c) {
+  if (!c) return '…';
+  if (c.state === 'absent') return 'not annotated';
+  if (c.state === 'noseq') return 'no sequence to compare';
+  if (c.state === 'long') return 'too long to align here';
+  if (c.same) return 'identical';
+  var a = c.al, p = [];
+  if (a.mism) p.push(a.mism + ' substitution' + (a.mism > 1 ? 's' : ''));
+  if (a.ins) p.push(a.ins + ' base' + (a.ins > 1 ? 's' : '') + ' absent there');
+  if (a.del) p.push(a.del + ' base' + (a.del > 1 ? 's' : '') + ' only there');
+  return p.join(', ') + ' (' + a.ident.toFixed(1) + '% identity)';
+}
+
+/* ---------- radial layout of a pair table ---------- */
+function layoutRNA(pt) {
+  var N = pt.length, X = new Float64Array(N), Y = new Float64Array(N);
+  /* Each branch is laid out first in its own frame (closing pair at (0,0)-(1,0), branch growing towards +y), then placed on its parent's polygon.
+     Edges between neighbouring helices are lengthened by the branches' measured widths, so branches do not run into each other. */
+  function poly(vs, hs, wide) {
+    var V = vs.length, len = [], mx = 1, m;
+    for (m = 0; m < V; m++) {
+      var u = vs[m], w = vs[(m + 1) % V], l = 1;
+      if (wide && !(u >= 0 && pt[u] === w)) { var a = hs[m], b = hs[(m + 1) % V]; if (a != null && b != null) l = 0.5 * (a + b) + 0.5; else if (a != null) l = 0.5 * a + 0.5; else if (b != null) l = 0.5 * b + 0.5; }
+      if (l < 1) l = 1; len.push(l); if (l > mx) mx = l;
+    }
+    function tot(r) { var t = 0; for (var q = 0; q < V; q++) t += 2 * Math.asin(Math.min(1, len[q] / (2 * r))); return t; }
+    var lo = mx / 2, hi = 4000;
+    if (tot(lo) <= 2 * Math.PI) hi = lo; else for (var it = 0; it < 90; it++) { var mid = (lo + hi) / 2; if (tot(mid) > 2 * Math.PI) lo = mid; else hi = mid; }
+    var r = hi, cum = [0];
+    for (m = 0; m < V; m++) cum.push(cum[m] + 2 * Math.asin(Math.min(1, len[m] / (2 * r))));
+    return { r: r, cum: cum };
+  }
+  function place(vs, kids, info, pos, wideHs, wide, cx, cy, r, cum, a0) {
+    var pts = [];
+    for (var m = 0; m < vs.length; m++) { var v = vs[m]; if (v < 0) continue; var a = a0 - cum[m]; pos[v] = [cx + r * Math.cos(a), cy + r * Math.sin(a)]; pts.push([v, pos[v][0], pos[v][1]]); }
+    kids.forEach(function (p) {
+      var q = pt[p], P = pos[p], Q = pos[q], ux = Q[0] - P[0], uy = Q[1] - P[1], d = Math.hypot(ux, uy) || 1; ux /= d; uy /= d;
+      var nx = -uy, ny = ux, c = info[p];
+      for (var t = 0; t < c.pts.length; t++) { var e = c.pts[t]; pts.push([e[0], P[0] + e[1] * ux + e[2] * nx, P[1] + e[1] * uy + e[2] * ny]); }
+    });
+    return pts;
+  }
+  function scan(i, j) {
+    var vs = [], kids = [], k = i;
+    while (k <= j) { if (pt[k] < 0 || k === i && i < 0) { vs.push(k); k++; } else { vs.push(k); vs.push(pt[k]); kids.push(k); k = pt[k] + 1; } }
+    return { vs: vs, kids: kids };
+  }
+  function sub(i, j) {
+    var sc = scan(i + 1, j - 1), vs = [i].concat(sc.vs, [j]), kids = sc.kids, info = {}, hs = [];
+    kids.forEach(function (p) { info[p] = sub(p, pt[p]); });
+    for (var m = 0; m < vs.length; m++) { var v = vs[m]; hs.push(m === 0 || m === vs.length - 1 ? 0.5 : (pt[v] >= 0 ? info[Math.min(v, pt[v])].h : null)); }
+    var wide = kids.length >= 2, P = poly(vs, hs, wide), r = P.r, cy = Math.sqrt(Math.max(0, r * r - 0.25)), pos = {};
+    var pts = place(vs, kids, info, pos, hs, wide, 0.5, cy, r, P.cum, Math.atan2(-cy, -0.5));
+    var hh = 0.5; pts.forEach(function (e) { var w = Math.abs(e[1] - 0.5); if (w > hh) hh = w; });
+    return { pts: pts, h: hh };
+  }
+  var sc = scan(0, N - 1), vs = [-1].concat(sc.vs, [-1]), info = {}, hs = [];
+  sc.kids.forEach(function (p) { info[p] = sub(p, pt[p]); });
+  for (var m = 0; m < vs.length; m++) { var v = vs[m]; hs.push(v < 0 ? null : (pt[v] >= 0 ? info[Math.min(v, pt[v])].h : null)); }
+  var P0 = poly(vs, hs, sc.kids.length >= 2), pos = {};
+  var pts = place(vs, sc.kids, info, pos, hs, true, 0, 0, P0.r, P0.cum, 0);
+  pts.forEach(function (e) { X[e[0]] = e[1]; Y[e[0]] = e[2]; });
+  return { X: X, Y: Y };
+}
+
+/* ---------- secondary structure card ---------- */
+var FOLDS = {};
+function stHead(sub) { return '<h2>Secondary structure <small>' + sub + '</small></h2>'; }
+function renderStruct() {
+  var host = $('structcard'); if (!host || !S.item) return;
+  var opts = seqOptions(), o = opts[S.seqSel] || opts[0];
+  if (!o) { host.innerHTML = stHead('') + '<div class="empty">No sequence is available for this gene, so no structure can be predicted.</div>'; return; }
+  var N = o.seq.length, key = S.asm + ':' + S.n + ':' + S.seqSel, me = S.n, asm = S.asm, sel = S.seqSel;
+  var auto = N <= 450, ok = auto || (S.foldAll && N <= 1000);
+  if (!ok) {
+    var h = stHead('predicted minimum free energy fold') + '<p class="mnote">This sequence is ' + fmt(N) + ' nt. The in-browser folder runs automatically up to 450 nt (about a second), because its cost grows roughly with the cube of the length.</p>';
+    if (N <= 1000) h += '<button class="btn primary" type="button" id="foldanyway">Fold ' + fmt(N) + ' nt anyway (may take ' + Math.max(5, Math.round(Math.pow(N / 500, 3))) + ' s or more)</button>';
+    else h += '<p class="mnote">Above 1,000 nt it is better to use a full package. Copy the FASTA from the sequence card and paste it into the <a target="_blank" rel="noopener" href="https://rna.tbi.univie.ac.at/cgi-bin/RNAWebSuite/RNAfold.cgi">RNAfold web server</a>, or into <a target="_blank" rel="noopener" href="https://rfam.org/search">Rfam</a> to see whether the gene belongs to a family with a known structure.</p>';
+    h += '<div class="seqtools" style="margin-top:12px"><a class="btn primary" id="r2dtGo" target="_blank" rel="noopener" href="https://r2dt.bio" title="Copies the FASTA, then opens R2DT. Paste it into the sequence box and press Run.">Open in R2DT ↗</a></div>';
+    host.innerHTML = h; return;
+  }
+  host.innerHTML = stHead('predicted minimum free energy fold') + '<div class="status">Folding ' + fmt(N) + ' nt…</div>';
+  var go = function () {
+    if (S.n !== me || S.asm !== asm || S.seqSel !== sel) return;
+    var F = FOLDS[key] || (FOLDS[key] = Fold.fold(o.seq));
+    var cmpP = loadCmp(o), matP = (ncRow(cur(), me) && cur().bts[ncRow(cur(), me)[4]] === 'miRNA') ? getMature().catch(function () { return null; }) : Promise.resolve(null);
+    Promise.all([cmpP, matP]).then(function (v) { if (S.n === me && S.asm === asm && S.seqSel === sel) drawStruct(o, F, v[0], v[1]); })
+      .catch(function () { if (S.n === me) drawStruct(o, F, { by: {} }, null); });
+  };
+  if (FOLDS[key]) go(); else setTimeout(go, 30);
+}
+var AL = {};
+function drawStruct(o0, F0, cmp0, mature) {
+  var host = $('structcard'); if (!host) return;
+  var SQ = {}; SQ[S.asm] = o0.seq;
+  ORDER.forEach(function (k) { if (k !== S.asm && cmp0.by[k] && cmp0.by[k].seq) SQ[k] = cmp0.by[k].seq; });
+  function viewable(k) { return !!SQ[k] && (k === S.asm || SQ[k].length <= 450); }
+  var V = S.view && viewable(S.view) ? S.view : S.asm;
+  var F = V === S.asm ? F0 : (FOLDS['s:' + SQ[V]] || (FOLDS['s:' + SQ[V]] = Fold.fold(SQ[V])));
+  var o = { seq: SQ[V], kind: o0.kind, id: o0.id }, cmp = cmp0;
+  if (V !== S.asm) {
+    cmp = { by: {} };
+    ORDER.forEach(function (k) {
+      if (k === V) return; var c = cmp0.by[k];
+      if (k !== S.asm && (!c || c.state === 'absent')) cmp.by[k] = { state: 'absent' };
+      else if (!SQ[k]) cmp.by[k] = { state: 'noseq' };
+      else { var ak = S.asm + S.n + ':' + V + ':' + k + ':' + SQ[V].length + ':' + SQ[k].length, al = AL[ak] || (AL[ak] = alignPos(SQ[V], SQ[k])); cmp.by[k] = al ? { state: 'ok', al: al, same: SQ[V] === SQ[k], seq: SQ[k] } : { state: 'long', seq: SQ[k] }; }
+    });
+  }
+  var N = F.seq.length, others = ORDER.filter(function (k) { return k !== V; });
+  if (S.cmp == null || S.cmp === V) S.cmp = V === 'z11' ? 'ab' : 'z11';
+  var active = S.cmp && cmp.by[S.cmp] ? cmp.by[S.cmp] : null, status = null;
+  if (active) {
+    if (active.state === 'ok') status = active.al.st;
+    else if (active.state === 'absent') status = new Uint8Array(N).fill(2);
+  }
+  var pairs = 0; F.pt.forEach(function (q, i) { if (q > i) pairs++; });
+  var h = stHead('predicted minimum free energy fold');
+  h += '<div class="stats"><span>Length <b>' + fmt(N) + ' nt</b></span><span>Base pairs <b>' + pairs + '</b></span><span>Paired <b>' + (N ? (pairs * 2 / N * 100).toFixed(0) : 0) + '%</b></span><span>Free energy <b>' + F.energy.toFixed(1) + ' kcal/mol</b></span></div>';
+  h += '<div class="cmpbar"><span class="lbl">Show structure of</span><div class="seg" role="group" aria-label="Assembly whose copy of the gene is folded">';
+  ORDER.forEach(function (k) { h += '<button type="button" data-view="' + k + '" aria-pressed="' + (V === k) + '"' + (viewable(k) ? '' : ' disabled title="' + (SQ[k] ? 'longer than 450 nt' : 'gene not annotated in this assembly') + '"') + '>' + ASM[k].name + '</button>'; });
+  h += '</div></div>';
+  h += '<div class="cmpbar"><span class="lbl">Highlight differences from</span><div class="seg" role="group" aria-label="Genome to compare with">';
+  others.forEach(function (k) { var c = cmp.by[k], dis = !c || c.state === 'noseq' || c.state === 'long'; h += '<button type="button" data-cmp="' + k + '" aria-pressed="' + (S.cmp === k) + '"' + (dis ? ' disabled' : '') + '>' + ASM[k].name + '</button>'; });
+  h += '<button type="button" data-cmp="" aria-pressed="' + (!S.cmp) + '">Colour by base</button></div></div>';
+  if (S.cmp && active) {
+    var nm = ASM[S.cmp].name, me = ASM[V].name;
+    h += '<p class="cmpsum"><b>' + nm + ':</b> ' + (active.state === 'absent' ? 'this gene is not annotated in ' + nm + ', so every base is shown as new in ' + me + '.' : esc(cmpText(S.cmp, active)) + (active.state === 'ok' && !active.same ? '. “Absent there” bases are present in ' + me + ' but missing from the ' + nm + ' copy.' : '.')) + '</p>';
+  } else if (!S.cmp) {
+    h += '<p class="cmpsum">' + others.map(function (k) { return '<b>' + ASM[k].name + ':</b> ' + esc(cmpText(k, cmp.by[k])); }).join(' · ') + '</p>';
+  }
+  var L = layoutRNA(F.pt), big = N > 200, SP = big ? 12 : 17, R = big ? 4.3 : 7.2, minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+  for (var i = 0; i < N; i++) { if (L.X[i] < minx) minx = L.X[i]; if (L.X[i] > maxx) maxx = L.X[i]; if (L.Y[i] < miny) miny = L.Y[i]; if (L.Y[i] > maxy) maxy = L.Y[i]; }
+  var pad = 24, w = (maxx - minx) * SP + 2 * pad, hgt = (maxy - miny) * SP + 2 * pad;
+  function px(i) { return ((L.X[i] - minx) * SP + pad).toFixed(1); } function py(i) { return ((L.Y[i] - miny) * SP + pad).toFixed(1); }
+  var matSet = null;
+  if (mature) { var dna = o.seq.toUpperCase(); matSet = {}; Object.keys(mature).forEach(function (nm) { var p = dna.indexOf(mature[nm]); if (p >= 0) for (var q = p; q < p + mature[nm].length; q++) matSet[q] = nm; }); if (!Object.keys(matSet).length) matSet = null; }
+  var svg = '<svg class="st" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w.toFixed(0) + ' ' + hgt.toFixed(0) + '" style="' + (S.stActual ? 'width:' + w.toFixed(0) + 'px' : 'width:100%;max-width:' + Math.max(w, 420).toFixed(0) + 'px') + '" role="img" aria-label="Predicted secondary structure, ' + N + ' nucleotides, ' + pairs + ' base pairs">';
+  var bb = 'M' + px(0) + ' ' + py(0); for (i = 1; i < N; i++) bb += 'L' + px(i) + ' ' + py(i);
+  svg += '<path class="bb" d="' + bb + '"/>';
+  F.pt.forEach(function (q, i2) { if (q > i2) { var gu = (F.seq[i2] + F.seq[q]) === 'GU' || (F.seq[i2] + F.seq[q]) === 'UG'; svg += '<line class="pr' + (gu ? ' gu' : '') + '" x1="' + px(i2) + '" y1="' + py(i2) + '" x2="' + px(q) + '" y2="' + py(q) + '"/>'; } });
+  for (i = 0; i < N; i++) {
+    var cls = 'nd', ttl = F.seq[i] + (i + 1) + (F.pt[i] >= 0 ? ' pairs with ' + F.seq[F.pt[i]] + (F.pt[i] + 1) : ' unpaired');
+    if (status) { if (status[i] === 1) { cls += ' mm'; ttl += ' · substitution vs ' + ASM[S.cmp].name; } else if (status[i] === 2) { cls += ' ins'; ttl += active.state === 'absent' ? ' · gene not annotated in ' + ASM[S.cmp].name : ' · absent from the ' + ASM[S.cmp].name + ' copy'; } }
+    else if (!S.cmp) cls += ' c' + F.seq[i];
+    if (matSet && matSet[i]) { cls += ' mat'; ttl += ' · mature ' + matSet[i]; }
+    svg += '<g class="' + cls + '"><circle cx="' + px(i) + '" cy="' + py(i) + '" r="' + R + '"/>' + (big ? '' : '<text x="' + px(i) + '" y="' + py(i) + '">' + F.seq[i] + '</text>') + '<title>' + esc(ttl) + '</title></g>';
+  }
+  function endLab(i, t, k) { var ox = i === 0 ? px(1) : px(N - 2), oy = i === 0 ? py(1) : py(N - 2), x = +px(i), y = +py(i), dx = x - ox, dy = y - oy, d = Math.hypot(dx, dy) || 1; return '<text class="end" x="' + (x + dx / d * (R + 11)).toFixed(1) + '" y="' + (y + dy / d * (R + 11)).toFixed(1) + '">' + t + '</text>'; }
+  if (N > 2) svg += endLab(0, '5′') + endLab(N - 1, '3′');
+  svg += '</svg>';
+  h += '<div class="stbox">' + svg + '</div>';
+  var trs = ORDER.map(function (k) {
+    var isMe = k === V, c = cmp.by[k] || cmp0.by[k], sq = isMe ? o.seq : (c && c.seq), f = null;
+    if (sq && sq.length <= 450) f = isMe ? F : (FOLDS['s:' + sq] || (FOLDS['s:' + sq] = Fold.fold(sq)));
+    var np = 0; if (f) f.pt.forEach(function (q, i3) { if (q > i3) np++; });
+    var same = f ? (f.db === F.db && f.seq.length === F.seq.length ? 'same as shown' : 'differs') : '';
+    return '<tr' + (isMe ? ' class="me"' : '') + '><td><b>' + ASM[k].name + '</b>' + (isMe ? ' <span style="color:var(--muted)">(shown)</span>' : '') + '</td><td>' + (c && c.state === 'absent' ? 'not annotated' : sq ? fmt(sq.length) + ' nt' : '–') + '</td><td>' + (f ? np : '–') + '</td><td>' + (f ? f.energy.toFixed(1) + ' kcal/mol' : '–') + '</td><td>' + (isMe ? '–' : same || '–') + '</td></tr>';
+  }).join('');
+  h += '<h3 style="font-size:14px;margin:16px 0 8px">Predicted fold of each assembly’s copy</h3><div class="tablewrap"><table><thead><tr><th>Genome</th><th>Length</th><th>Base pairs</th><th>Free energy</th><th>Dot-bracket vs shown</th></tr></thead><tbody>' + trs + '</tbody></table></div>';
+  h += '<div class="legend">' + (status ? '<span><i></i>same as ' + esc(ASM[S.cmp].name) + '</span><span><i class="mm"></i>substitution</span><span><i class="ins"></i>' + (active.state === 'absent' ? 'gene absent from ' + esc(ASM[S.cmp].name) : 'absent from the ' + esc(ASM[S.cmp].name) + ' copy') + '</span>' : '<span>Nucleotides coloured by base</span>') + (matSet ? '<span><i class="mat"></i>mature miRNA</span>' : '') + '<span>Dashed bond: G·U pair</span></div>';
+  h += '<div class="seqtools" style="margin-top:12px"><label class="chk"><input type="checkbox" id="stactual"' + (S.stActual ? ' checked' : '') + '> Actual size (scroll)</label><button class="btn" type="button" id="copyDb">Copy dot-bracket</button><a class="btn primary" id="r2dtGo" target="_blank" rel="noopener" href="https://r2dt.bio" title="Copies the FASTA, then opens R2DT. Paste it into the sequence box and press Run.">Open in R2DT ↗</a></div>';
+  var r0 = ncRow(cur(), S.n);
+  S.stCopy = '>' + r0[6] + ' ' + o.id + ' ' + ASM[V].name + '\n' + F.seq + '\n' + F.db + ' (' + F.energy.toFixed(2) + ')';
+  var dbl = ''; for (i = 0; i < N; i += 60) dbl += '<span class="pos">' + (i + 1) + '</span>' + F.seq.slice(i, i + 60) + '\n<span class="pos"></span>' + F.db.slice(i, i + 60) + '\n';
+  h += '<pre class="seq" style="max-height:200px">' + dbl + '</pre>';
+  h += '<p class="note"><b>Open in R2DT</b> copies this sequence as FASTA and opens <a target="_blank" rel="noopener" href="https://r2dt.bio">r2dt.bio</a>; paste it into the box and press Run. R2DT matches the sequence to a curated Rfam or tRNA template, so for snRNAs, snoRNAs, SRP RNA, tRNAs and rRNAs its structure is more reliable than the fold drawn here (for u4atac the two differ a lot).</p><p class="note">This is a computed minimum free energy fold of the ' + (o.kind === 'transcript' ? 'spliced transcript' : 'genomic span') + ' using a simplified nearest-neighbour model (Turner 2004 stacking, loop penalties, no coaxial stacking or special loops), so energies and details differ from RNAfold. It is a prediction, not an experimentally resolved structure. Short, highly structured RNAs such as tRNAs and miRNA precursors usually fold into their known shapes; for lncRNAs and snRNAs treat it as a hypothesis. Differences from another assembly are base-level changes found by global alignment of this sequence to that genome’s copy of the gene.</p>';
+  host.innerHTML = h;
+}
+
+/* ---------- sequence helpers for R2DT ---------- */
+function blastSeq() { var o = seqOptions()[S.seqSel]; return o ? o.seq.toUpperCase().replace(/U/g, 'T') : ''; }
+function blastFasta() { var o = seqOptions()[S.seqSel], r = ncRow(cur(), S.n); return o ? '>' + r[6] + ' ' + o.id + ' ' + ASM[S.asm].name + '\n' + blastSeq() : ''; }
+
+/* ---------- expression: Daniocell and ZMAP ---------- */
+var ZM = null;
+function getZm() { if (!ZM) ZM = fetch('data/zmap.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).catch(function () { return {}; }); return ZM; }
+var DANI = null;
+function getDani() { if (!DANI) DANI = fetch('data/daniocell.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); return DANI; }
+function renderExpr() {
+  var host = $('exprcard'); if (!host) return;
+  var me = S.n, asm = S.asm, D = cur(), r = ncRow(D, me);
+  var cands = [r[6]].concat(r[9] ? r[9].split(',') : []).filter(Boolean);
+  Promise.all([getDani(), getZm()]).then(function (MM) {
+    var M = MM[0], ZZ = MM[1];
+    if (S.n !== me || S.asm !== asm) return;
+    var hit = null, via = '';
+    for (var i = 0; i < cands.length && !hit; i++) { var e = M[cands[i].toLowerCase()]; if (e) { hit = e; via = cands[i]; } }
+    var h = '<h2>Expression in single-cell atlases <small>Daniocell and ZMAP, whole-embryo and larval zebrafish</small></h2>';
+    h += '<div class="simgrid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:start">';
+    h += '<div><div class="l">Daniocell (Farrell lab, 3.3–120 hpf)</div>';
+    if (hit) {
+      h += '<p class="mnote" style="margin:6px 0 10px"><b>' + esc(hit[0]) + '</b> is in the Daniocell gene list' + (via.toLowerCase() !== r[6].toLowerCase() ? ' (matched through the synonym ' + esc(via) + ')' : '') + '. The page has expression on the whole-animal UMAP, by stage and by cluster, with a UMAP for each of 19 tissues.</p>';
+      h += '<a class="btn primary" target="_blank" rel="noopener" href="https://daniocell.nichd.nih.gov/' + esc(hit[1]) + '">Open ' + esc(hit[0]) + ' in Daniocell ↗</a>';
+      if (hit[2] && hit[2].length) {
+        var weak = hit[2][0][1] < 0.1;
+        h += '<p class="mnote" style="margin:12px 0 4px">Genes most correlated with it across all cells:</p><p class="mono" style="margin:0 0 4px">' + hit[2].slice(0, 6).map(function (g) { return esc(g[0]) + ' <span style="color:var(--muted)">' + g[1].toFixed(2) + '</span>'; }).join(' · ') + '</p>';
+        h += '<p class="note" style="margin:0">' + (weak ? 'All correlations are weak (r below 0.1), which usually means the gene is detected in few cells.' : 'Correlated genes hint at where it is expressed, for example neuronal genes for a brain-enriched transcript.') + ' This is correlation across cells, not a cell-type annotation.</p>';
+      }
+      h += '<p class="note">Matched by gene symbol only. Daniocell maps reads to the GRCz11 annotation, so for a gene with a protein-like name check that it is the same locus as the ncRNA shown here.</p>';
+    } else {
+      h += '<p class="mnote" style="margin:6px 0 10px">No gene with this name' + (cands.length > 1 ? ' or synonym' : '') + ' is in the Daniocell gene list. Most ncRNAs are not profiled there.</p><a class="btn" target="_blank" rel="noopener" href="https://daniocell.nichd.nih.gov/index.html">Search Daniocell ↗</a>';
+    }
+    h += '</div><div><div class="l">ZMAP (Wagner lab, 8 studies, 799k cells)</div>';
+    var zh = null, zvia = '';
+    for (var j = 0; j < cands.length && !zh; j++) { var ze = ZZ[cands[j].toLowerCase()]; if (ze) { zh = ze; zvia = cands[j]; } }
+    function zbars(L, sortT) {
+      if (!L || !L.length) return '<p class="note" style="margin:0">none</p>';
+      if (sortT) L = L.slice().sort(function (a, b) { return a[0] - b[0]; });
+      var mx = Math.max.apply(null, L.map(function (x) { return x[1]; })) || 1;
+      return L.map(function (x) { return '<div style="display:grid;grid-template-columns:130px 1fr 54px;gap:6px;align-items:center;font-size:12px;margin:2px 0"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(sortT ? x[0] + ' hpf' : x[0].replace(/_/g, ' ')) + '</span><span style="background:var(--line,#ddd);height:8px;border-radius:4px;overflow:hidden"><span style="display:block;height:100%;width:' + Math.max(2, 100 * x[1] / mx) + '%;background:var(--accent,#2a6fdb)"></span></span><span class="mono" style="text-align:right">' + x[1] + '%</span></div>'; }).join('');
+    }
+    if (zh) {
+      h += '<p class="mnote" style="margin:6px 0 8px"><b>' + esc(zvia) + '</b> is detected in <b>' + zh[1] + '%</b> of ZMAP cells (' + zh[0].toLocaleString() + ' of 754,386). Bars give the percentage of cells in each group with at least one read.</p>';
+      h += '<div class="l" style="margin-top:6px">Top tissues</div>' + zbars(zh[2]) + '<div class="l" style="margin-top:8px">Top cell types</div>' + zbars(zh[3]) + '<div class="l" style="margin-top:8px">Time windows (highest detection)</div>' + zbars(zh[4], true);
+      h += '<p class="note">Percentages are raw detection, not normalised across groups, and small groups are noisy. Cells labelled unassigned are left out. Matched by gene symbol only.</p>';
+    } else {
+      h += '<p class="mnote" style="margin:6px 0 10px">Not detected in at least 30 of the 754,386 ZMAP cells, or not in ZMAP’s gene set under this name' + (cands.length > 1 ? ' or synonym' : '') + '. Poorly captured RNA classes often look like this.</p>';
+    }
+    h += '<a class="btn primary" id="zmapGo" target="_blank" rel="noopener" href="https://zmap.pages.dev/" style="margin-top:8px">Copy symbol and open ZMAP ↗</a> <a class="btn" target="_blank" rel="noopener" href="https://wagnerlabucsf.github.io/zmap/" style="margin-top:8px">About ZMAP ↗</a>';
+    h += '</div></div>';
+    h += '<div id="rqbox" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line,#ddd)"><div class="l">Reverse search: which ncRNAs are most detected in a tissue, cell type or time window?</div>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center"><select id="rq-scope"><option value="2">Tissue</option><option value="3">Cell type</option><option value="4">Time window (hpf)</option></select>'
+      + '<input id="rq-q" list="rq-dl" type="text" placeholder="e.g. brain, neurons, muscle, 24" autocomplete="off" style="min-width:200px"><datalist id="rq-dl"></datalist>'
+      + '<select id="rq-n"><option>5</option><option>10</option><option>20</option></select><button class="btn primary" type="button" id="rq-go">Search</button></div><div id="rqres"></div></div>';
+    h += '<p class="note">Both atlases are 10x polyA-captured single-cell RNA-seq aligned to a protein-coding-centred annotation. Many ncRNA classes (snRNAs, snoRNAs, tRNAs, rRNAs, histone-like and non-polyadenylated RNAs) are poorly captured or not counted, and miRNA genes appear only through their primary transcripts. No signal there is therefore not evidence that a gene is silent. Daniocell is linked out; ZMAP values are summarised from the published ZMAP h5ad (raw counts, detection in at least 30 cells).</p>';
+    var el = $('exprcard'); if (el) el.innerHTML = h;
+    rqInit(ZZ);
+  }).catch(function () { var el = $('exprcard'); if (el) el.innerHTML = '<h2>Expression in single-cell atlases</h2><div class="status">The expression index could not be loaded. Search the gene directly in <a target="_blank" rel="noopener" href="https://daniocell.nichd.nih.gov/index.html">Daniocell</a> or <a target="_blank" rel="noopener" href="https://zmap.pages.dev/">ZMAP</a>.</div>'; });
+}
+
+
+/* reverse search over the ZMAP summaries */
+var RQ = { scope: '2', q: '', n: '5' };
+var RQ_ALIAS = { brain: ['forebrain', 'midbrain', 'hindbrain'], 'nervous system': ['forebrain', 'midbrain', 'hindbrain', 'spinal_cord', 'neurons'], gut: ['intestine', 'endoderm_early'] };
+function rqLabels(ZZ, sc) {
+  var set = {};
+  Object.keys(ZZ).forEach(function (k) { ZZ[k][+sc].forEach(function (x) { set[x[0]] = 1; }); });
+  var L = Object.keys(set);
+  return +sc === 4 ? L.sort(function (a, b) { return a - b; }) : L.sort();
+}
+function rqInit(ZZ) {
+  var sc = $('rq-scope'); if (!sc) return;
+  sc.value = RQ.scope; $('rq-q').value = RQ.q; $('rq-n').value = RQ.n;
+  $('rq-dl').innerHTML = rqLabels(ZZ, RQ.scope).map(function (l) { return '<option value="' + esc(l) + '">'; }).join('');
+  if (RQ.q) rqRun(ZZ);
+}
+function rqRun(ZZ) {
+  var res = $('rqres'); if (!res) return;
+  RQ.scope = $('rq-scope').value; RQ.q = $('rq-q').value.trim(); RQ.n = $('rq-n').value;
+  if (!RQ.q) { res.innerHTML = '<p class="note">Type a tissue, cell type or hour (for example <i>brain</i>, <i>neural crest</i>, <i>24</i>) and press Search.</p>'; return; }
+  var sc = +RQ.scope, q = RQ.q.toLowerCase().replace(/_/g, ' ').replace(/\s*hpf$/, ''), labs = rqLabels(ZZ, sc), match;
+  if (sc === 2 && RQ_ALIAS[q]) match = RQ_ALIAS[q];
+  else if (sc === 4) match = labs.filter(function (l) { return l === q; });
+  else match = labs.filter(function (l) { return l.replace(/_/g, ' ').indexOf(q) >= 0; });
+  if (!match.length) { res.innerHTML = '<p class="note">No ' + ['', '', 'tissue', 'cell type', 'time window'][sc] + ' matches “' + esc(RQ.q) + '”. Pick one from the suggestions in the box.</p>'; return; }
+  var ms = {}; match.forEach(function (m) { ms[m] = 1; });
+  var rows = [];
+  Object.keys(ZZ).forEach(function (k) {
+    var best = null;
+    ZZ[k][sc].forEach(function (x) { if (ms[x[0]] && x[2] >= 30 && (!best || x[1] > best[1])) best = x; });
+    if (best) rows.push([k, best[1], best[0], best[2]]);
+  });
+  rows.sort(function (a, b) { return b[1] - a[1]; });
+  var top = rows.slice(0, +RQ.n), D = cur();
+  var h = '<p class="mnote" style="margin:4px 0 6px">Groups matched: ' + match.slice(0, 8).map(function (m) { return esc(String(m).replace(/_/g, ' ')); }).join(', ') + (match.length > 8 ? ' …' : '') + '. Showing the top ' + top.length + ' of ' + rows.length + ' ncRNAs by percentage of cells with a read.</p>';
+  if (!top.length) { res.innerHTML = h + '<p class="note">No gene has this group among its stored top groups.</p>'; return; }
+  var mx = top[0][1] || 1;
+  h += top.map(function (x, i) {
+    var hits = D.byName.get(x[0]), nm = hits ? ncRow(D, hits[0])[6] : x[0];
+    var lab = hits ? '<a href="#" data-rq="' + hits[0] + '">' + esc(nm) + '</a>' : esc(nm) + ' <span style="color:var(--muted)">(not in this assembly)</span>';
+    return '<div style="display:grid;grid-template-columns:22px 150px 1fr 54px 120px;gap:6px;align-items:center;font-size:12px;margin:3px 0"><span class="mono">' + (i + 1) + '</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + lab + '</span><span style="background:var(--line,#ddd);height:8px;border-radius:4px;overflow:hidden"><span style="display:block;height:100%;width:' + Math.max(2, 100 * x[1] / mx) + '%;background:var(--accent,#2a6fdb)"></span></span><span class="mono" style="text-align:right">' + x[1] + '%</span><span style="color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(String(x[2]).replace(/_/g, ' ')) + (sc === 4 ? ' hpf' : '') + '</span></div>';
+  }).join('');
+  h += '<p class="note">Ranked by percentage of cells with at least one read in the best-matching group (at least 30 cells in that group), among the ncRNAs in this browser only, not the whole transcriptome. Each gene stores only its six strongest groups, so a gene whose signal in this group is weaker than its top six is not listed. Raw detection is biased towards highly expressed, polyA-captured genes.</p>';
+  res.innerHTML = h;
+}
+document.addEventListener('click', function (e) {
+  var t = e.target, el;
+  if (t.closest && t.closest('#rq-go')) { getZm().then(rqRun); return; }
+  if (t.closest && (el = t.closest('[data-rq]'))) { e.preventDefault(); selectGene(+el.dataset.rq); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+});
+document.addEventListener('change', function (e) {
+  if (e.target.id === 'rq-scope') { RQ.scope = e.target.value; $('rq-q').value = ''; RQ.q = ''; getZm().then(function (Z) { rqInit(Z); rqRun(Z); }); }
+  else if (e.target.id === 'rq-n') getZm().then(rqRun);
+});
+document.addEventListener('keydown', function (e) { if (e.target.id === 'rq-q' && e.key === 'Enter') getZm().then(rqRun); });
+
+/* ---------- genome switching and routing ---------- */
+function renderGenomeSeg() {
+  $('genomeSeg').innerHTML = ORDER.map(function (k) { return '<button type="button" data-asm="' + k + '" aria-pressed="' + (k === S.asm) + '">' + ASM[k].name + '</button>'; }).join('');
+  $('genomeSub').textContent = ASM[S.asm].sub;
+}
+function switchAsm(key, targetN, page) {
+  var prev = S.asm, prevN = S.n, prevRow = DATA[prev] && prevN >= 0 ? ncRow(DATA[prev], prevN) : null;
+  S.asm = key; S.types = null; S.newOnly = false; S.shown = 120; S.off = 0; renderGenomeSeg();
+  return loadAsm(key).then(function () {
+    if (S.asm !== key) return;
+    renderChips(); setupNew();
+    var n = targetN;
+    if (n == null && prevRow) {
+      var D = DATA[key], hits = (prevRow[5] && D.byId.get(prevRow[5])) || D.byName.get(prevRow[6].toLowerCase());
+      if (hits) n = hits[0];
+    }
+    if (n == null) { var D2 = DATA[key], f = D2.byId.get(137496760) || D2.byName.get('mir155'); n = f ? f[0] : 0; }
+    selectGene(n, false, page);
+  });
+}
+function route() {
+  var m = /^#(tu|ab|z11)-n(\d+)(?:\/(edit|struct|expr|orth))?$/.exec(location.hash || '');
+  if (m) return switchAsm(m[1], +m[2], m[3]);
+  return switchAsm('ab', null);
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', function (e) {
+  var t = e.target, el;
+  if ((el = t.closest('[data-asm]')) && el.tagName === 'BUTTON') { if (el.dataset.asm !== S.asm) switchAsm(el.dataset.asm, null); return; }
+  if ((el = t.closest('[data-page-go]'))) { e.preventDefault(); showPage(el.dataset.pageGo); return; }
+  if ((el = t.closest('#tabs [data-page]'))) { showPage(el.dataset.page); return; }
+  if ((el = t.closest('tr[data-asm]'))) { switchAsm(el.dataset.asm, +el.dataset.n); window.scrollTo({ top: 0 }); return; }
+  if ((el = t.closest('.chip'))) {
+    var D = cur(), b = el.dataset.bt, all = Object.keys(D.counts);
+    if (!S.types) { S.types = {}; all.forEach(function (x) { S.types[x] = true; }); }
+    if (S.types[b] && Object.keys(S.types).filter(function (x) { return S.types[x]; }).length === all.length) { S.types = {}; S.types[b] = true; }
+    else S.types[b] = !S.types[b];
+    if (!all.some(function (x) { return S.types[x]; })) S.types = null;
+    S.shown = 120; S.off = 0; renderChips(); renderList(); return;
+  }
+  if ((el = t.closest('.item'))) { selectGene(+el.dataset.n); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (t.closest('#pgNext')) { S.off = (S.off || 0) + 6; renderList(); return; }
+  if (t.closest('#pgPrev')) { S.off = Math.max(0, (S.off || 0) - 6); renderList(); return; }
+  if ((el = t.closest('[data-open]'))) { selectGene(+el.dataset.open); return; }
+  if ((el = t.closest('[data-view]'))) { S.view = el.dataset.view; S.cmp = null; renderStruct(); return; }
+  if ((el = t.closest('[data-cmp]'))) { S.cmp = el.dataset.cmp; renderStruct(); return; }
+  if (t.closest('#foldanyway')) { S.foldAll = true; renderStruct(); return; }
+  if (t.closest('#zmapGo')) { copyText(ncRow(cur(), S.n)[6], $('zmapGo')); return; }
+  if (t.closest('#r2dtGo')) { copyText(blastFasta(), $('r2dtGo')); return; }
+  if (t.closest('#copyDb')) { copyText(S.stCopy || '', $('copyDb')); return; }
+
+  if ((el = t.closest('svg.gt .tk'))) { S.gsel = +el.dataset.gi; renderGuides(); var row = document.querySelector('tr[data-grow="' + S.gsel + '"]'); if (row) { var w = row.closest('.gwrap'); w.scrollTop = row.offsetTop - w.clientHeight / 2; } return; }
+  if ((el = t.closest('[data-cg]'))) { var gg = S.gd.list[+el.dataset.cg]; copyText(gg.seq, el); return; }
+  if ((el = t.closest('tr[data-grow]'))) { S.gsel = +el.dataset.grow; renderGuides(); return; }
+  if (t.closest('#gmore')) { S.gmax += 300; renderGuides(); return; }
+  if (t.closest('#copyGuides')) {
+    var Dg = cur(), rg = ncRow(Dg, S.n), Lg = S.gd.list, f = S.gf, lines = ['guide\tpam\tstrand\tchrom\tcut_after\tgc_pct\tgenome_sites\tother_seed_sites\tcontains_TTTT'];
+    Lg.forEach(function (g) { if (f.uniq && g.e !== 1) return; if (f.exon && S.gd.exons && !g.inex) return; if (f.nott && g.t4) return;
+      lines.push([g.seq, g.pam, g.gs ? '+' : '-', Dg.chroms[rg[0]][0], g.cut, g.gc, g.e == null ? '' : g.e, g.sd == null ? '' : Math.max(0, g.sd - 1), g.t4 ? 'yes' : 'no'].join('\t')); });
+    copyText(lines.join('\n'), $('copyGuides')); return;
+  }
+
+  if ((el = t.closest('svg.mt .tk'))) { S.mosel = +el.dataset.ti; renderMo(); var rw = document.querySelector('tr[data-mrow="' + S.mosel + '"]'); if (rw) { var ww = rw.closest('.mowrap'); ww.scrollTop = rw.offsetTop - ww.clientHeight / 2; } return; }
+  if ((el = t.closest('[data-mcopy]'))) { copyText(S.mo.tiles.filter(function (x) { return x.i === +el.dataset.mcopy; })[0].oligo, el); return; }
+  if ((el = t.closest('[data-mctx]'))) { copyText(moContext(S.mo.tiles.filter(function (x) { return x.i === +el.dataset.mctx; })[0]), el); return; }
+  if ((el = t.closest('[data-scopy]'))) { copyText(S.mo.splice[+el.dataset.scopy].oligo, el); return; }
+  if ((el = t.closest('[data-sctx]'))) { copyText(moContext(S.mo.splice[+el.dataset.sctx]), el); return; }
+  if ((el = t.closest('tr[data-mrow]'))) { S.mosel = +el.dataset.mrow; renderMo(); return; }
+  if (t.closest('#momore')) { S.momax += 100; renderMo(); return; }
+  if ((el = t.closest('svg.track .g'))) { var gi = +el.dataset.i; showInfo(gi); return; }
+  if ((el = t.closest('tr.row[data-i]'))) { showInfo(+el.dataset.i); return; }
+  if ((el = t.closest('[data-w]'))) {
+    var w = S.win, len = w.e - w.s + 1, c = cur().range, mid = (w.s + w.e) / 2, k = el.dataset.w, ns, ne;
+    if (k === 'reset') S.win = defaultWindow(ncRow(cur(), S.n));
+    else {
+      var nl = k === 'out' ? len * 2 : k === 'in' ? Math.max(100, Math.round(len / 2)) : len;
+      var m2 = k === 'left' ? mid - len / 4 : k === 'right' ? mid + len / 4 : mid;
+      nl = Math.min(nl, 3000000); ns = Math.max(1, Math.round(m2 - nl / 2)); ne = ns + nl - 1;
+      var cl = cur().chroms[ncRow(cur(), S.n)[0]][1]; if (ne > cl) { ne = cl; ns = Math.max(1, ne - nl + 1); }
+      S.win = { s: ns, e: ne };
+    }
+    drawTrack(); return;
+  }
+  if (t.closest('#copyLocus')) { var D3 = cur(); copyText(locusText(D3, ncRow(D3, S.n)), $('copyLocus')); return; }
+  if (t.closest('#famBadge')) { if (S.page !== 'main') showPage('main'); var fc = $('famcard'); if (fc && !fc.hidden) fc.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  if (t.closest('#famList')) { var lbl = $('famcard')._label.replace(/-\d+$/, ''); $('q').value = lbl; S.q = lbl; S.shown = 120; S.off = 0; renderList(); return; }
+  if (t.closest('#flToggle')) { S.fl.on = !S.fl.on; renderSeq(); return; }
+  if (t.closest('#copySeq')) { copyText($('seqcard')._seq, $('copySeq')); return; }
+  if (t.closest('#copyFa')) { copyText($('seqcard')._fa, $('copyFa')); return; }
+});
+document.addEventListener('change', function (e) {
+  var id = e.target.id;
+  if (id === 'seqsel') { S.seqSel = +e.target.value; S.cmpRes = null; S.foldAll = false; renderSeq(); renderStruct(); }
+  else if (id === 'newonly') { S.newOnly = e.target.checked; S.shown = 120; S.off = 0; if (S.newOnly) ensureNew().then(renderList); else renderList(); }
+  else if (id === 'stactual') { S.stActual = e.target.checked; renderStruct(); }
+  else if (id === 'fl-up') { S.fl.up = +e.target.value; renderSeq(); }
+  else if (id === 'fl-dn') { S.fl.down = +e.target.value; renderSeq(); }
+  else if (id === 'rc') { S.rc = e.target.checked; renderSeq(); }
+  else if (id === 'cmode') { S.cmode = e.target.value; renderSeq(); }
+  else if (id === 'mf-pass') { S.mof.pass = e.target.checked; S.momax = 40; renderMo(); }
+  else if (id === 'mf-uniq') { S.mof.uniq = e.target.checked; S.momax = 40; renderMo(); }
+  else if (id === 'mf-flag') { S.mof.flag = e.target.checked; S.momax = 40; renderMo(); }
+  else if (id === 'mf-sort') { S.mof.sort = e.target.value; renderMo(); }
+  else if (id === 'gf-uniq') { S.gf.uniq = e.target.checked; S.gmax = 150; renderGuides(); }
+  else if (id === 'gf-exon') { S.gf.exon = e.target.checked; S.gmax = 150; renderGuides(); }
+  else if (id === 'gf-nott') { S.gf.nott = e.target.checked; S.gmax = 150; renderGuides(); }
+});
+var qt = null;
+$('q').addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { S.q = $('q').value; S.shown = 120; S.off = 0; renderList(); }, 120); });
+window.addEventListener('hashchange', function () {
+  var m = /^#(tu|ab|z11)-n(\d+)$/.exec(location.hash || '');
+  if (m && (m[1] !== S.asm || +m[2] !== S.n)) route();
+});
+var rt = null;
+window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (S.n >= 0) { drawTrack(); if (S.gd) renderGuides(); if (S.mo) renderMo(); } }, 150); });
+
+renderGenomeSeg();
+route().catch(function (err) { $('main').innerHTML = '<div class="card status">The annotation could not be loaded (' + esc(err && err.message) + '). Reload the page to try again.</div>'; });
+})();
+</script>
+
+</body></html>
