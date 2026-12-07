@@ -1,6 +1,7 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <meta charset="utf-8">
 <title>Zebrafish ncRNA Browser</title>
+<meta name="claude:search" content="A UCSC-style genome browser for non-coding RNA genes in three zebrafish assemblies (GRCz11, GRCz12tu and the AB strain). Search a gene to see its location on a chromosome strip, neighbouring genes, sequence, Cas9 guides, morpholino designs, secondary structure, single-cell expression and human matches.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
@@ -9,6 +10,7 @@
 :root {
   --bg: #F2F5F8; --surface: #FFFFFF; --surface2: #E9EEF3; --ink: #14212E; --muted: #55657A; --line: #D3DCE5;
   --accent: #1B5FA8; --accent-ink: #FFFFFF; --accent-soft: #DCE9F7; --band: rgba(27,95,168,.10);
+  --chr-on: #145A7A; --chr-mark: #C0263A;
   --c-lnc: #3B6FB6; --c-trna: #B2631A; --c-rrna: #7B5CA8; --c-snrna: #C23B4E; --c-snorna: #1E8A7A;
   --c-mirna: #B08900; --c-other: #66768A; --c-pc: #E3C4D0; --c-pseudo: #BAC4D0;
   --base-a: #1E8A4C; --base-c: #1B5FA8; --base-g: #B2631A; --base-t: #C23B4E;
@@ -21,6 +23,7 @@
   :root:not([data-theme="light"]) {
     --bg: #0E1621; --surface: #162130; --surface2: #1D2B3C; --ink: #E6EDF5; --muted: #9AAABD; --line: #2A3A4D;
     --accent: #6FA8E8; --accent-ink: #0E1621; --accent-soft: #223A57; --band: rgba(111,168,232,.14);
+    --chr-on: #5FB3D9; --chr-mark: #FF6B7D;
     --c-lnc: #78A8EA; --c-trna: #E39C58; --c-rrna: #B99DE3; --c-snrna: #F27E8E; --c-snorna: #4FC3B0;
     --c-mirna: #E3BD3C; --c-other: #9CABBD; --c-pc: #B58C9E; --c-pseudo: #44546A;
     --base-a: #5BCB8A; --base-c: #78A8EA; --base-g: #E39C58; --base-t: #F27E8E;
@@ -31,6 +34,7 @@
 :root[data-theme="dark"] {
   --bg: #0E1621; --surface: #162130; --surface2: #1D2B3C; --ink: #E6EDF5; --muted: #9AAABD; --line: #2A3A4D;
   --accent: #6FA8E8; --accent-ink: #0E1621; --accent-soft: #223A57; --band: rgba(111,168,232,.14);
+  --chr-on: #5FB3D9; --chr-mark: #FF6B7D;
   --c-lnc: #78A8EA; --c-trna: #E39C58; --c-rrna: #B99DE3; --c-snrna: #F27E8E; --c-snorna: #4FC3B0;
   --c-mirna: #E3BD3C; --c-other: #9CABBD; --c-pc: #B58C9E; --c-pseudo: #44546A;
   --base-a: #5BCB8A; --base-c: #78A8EA; --base-g: #E39C58; --base-t: #F27E8E;
@@ -98,6 +102,8 @@ main { min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .tools .win { margin-left: auto; font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); }
 .tools .btn { padding: 4px 11px; }
+.chrsvg { display: block; width: 100%; height: 86px; }
+.possvg { display: block; width: 100%; height: 34px; margin: 2px 0 12px; }
 .trackbox { overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 svg.track text { font-family: var(--font-ui); fill: var(--ink); }
 svg.track .tick text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -489,7 +495,10 @@ function pcBox(title, S0, G) {
 }
 function renderContext() {
   var D = cur(), i = D.nc[S.n], r = D.rows[i], c = r[0];
-  var h = '<h2>Genomic context <small>neighboring genes on ' + esc(D.chroms[c][0]) + '</small></h2>';
+  var onNum = numberedChroms(D).some(function (x) { return x[1] === c; });
+  var h = '<h2>Genomic context <small>neighboring genes on ' + esc(D.chroms[c][0]) + (onNum ? '' : ' ' + esc(D.chroms[c][2]) + ' (not a numbered chromosome, so none is highlighted below)') + '</small></h2>';
+  h += '<svg class="chrsvg" id="chrsvg" role="img" aria-label="The 25 chromosomes, with this gene marked"></svg>';
+  h += '<svg class="possvg" id="possvg" role="img" aria-label="Position of the window below on the chromosome"></svg>';
   h += '<div class="tools"><button class="btn" type="button" data-w="out">Zoom out</button><button class="btn" type="button" data-w="in">Zoom in</button><button class="btn" type="button" data-w="left">◀</button><button class="btn" type="button" data-w="right">▶</button><button class="btn" type="button" data-w="reset">Reset</button><span class="win" id="winlab"></span></div>';
   h += '<div class="trackbox" id="trackbox"></div><div class="info" id="info">Select a gene on the track to see its details.</div>';
   var host = [], hosts = genesInWindow(D, c, r[1], r[2]);
@@ -501,6 +510,30 @@ function renderContext() {
   h += '<div class="tablewrap" style="max-height:360px;overflow-y:auto"><table><thead><tr><th>Gene</th><th>Type</th><th>Strand</th><th>Relation to ' + esc(r[6]) + '</th><th>Location</th></tr></thead><tbody id="nbody"></tbody></table></div>';
   $('ctx').innerHTML = h;
   drawTrack();
+}
+/* chromosome strip + position bar (same look as the Astyanax browser) */
+function numberedChroms(D) {
+  if (!D._num) { D._num = []; D.chroms.forEach(function (C, k) { var m = /^chr(\d+)$/.exec(C[0]); if (m && C[3] === 'assembled-molecule') D._num.push([+m[1], k, C[1]]); }); D._num.sort(function (a, b) { return a[0] - b[0]; }); }
+  return D._num;
+}
+function drawChromFig(D, r, w) {
+  var cs = $('chrsvg'), ps = $('possvg'); if (!cs || !ps) return;
+  var NUM = numberedChroms(D), N = NUM.length || 1, maxL = 1;
+  NUM.forEach(function (x) { if (x[2] > maxL) maxL = x[2]; });
+  var W = cs.clientWidth || 900, H = cs.clientHeight || 86, step = W / N, bw = Math.min(18, step * 0.55), h = '';
+  NUM.forEach(function (x, k) {
+    var L = x[2], bh = L / maxL * (H - 26), cx = step * k + step / 2, x0 = cx - bw / 2, y0 = H - 18 - bh, on = x[1] === r[0];
+    h += '<rect x="' + x0.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="' + (bw / 2).toFixed(1) + '" fill="' + (on ? 'var(--chr-on)' : 'var(--line)') + '"><title>' + esc(D.chroms[x[1]][0]) + ' · ' + (L / 1e6).toFixed(1) + ' Mb</title></rect>';
+    if (step >= 18 || on || k === 0 || x[0] % 5 === 0) h += '<text x="' + cx.toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle" style="font-size:11px;fill:' + (on ? 'var(--ink)' : 'var(--muted)') + ';font-weight:' + (on ? 600 : 400) + '">' + x[0] + '</text>';
+    if (on) { var yy = y0 + bh * ((r[1] + r[2]) / 2 / L); h += '<line x1="' + (x0 - 5).toFixed(1) + '" x2="' + (x0 + bw + 5).toFixed(1) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '" stroke="var(--chr-mark)" stroke-width="3"/>'; }
+  });
+  cs.innerHTML = h;
+  var PW = ps.clientWidth || W, CL = D.chroms[r[0]][1], lo = Math.max(1, w.s), hi = Math.min(CL, w.e), dec = (hi - lo) < 50000 ? 3 : 2;
+  var bx = (lo - 1) / CL * PW, bwid = Math.max(3, (hi - lo + 1) / CL * PW); bx = Math.min(bx, PW - bwid - 1);
+  ps.innerHTML = '<rect x="0" y="4" width="' + PW + '" height="10" rx="5" fill="var(--line)"/>' +
+    '<rect x="' + Math.max(1, bx).toFixed(1) + '" y="1" width="' + bwid.toFixed(1) + '" height="16" rx="3" fill="none" stroke="var(--chr-mark)" stroke-width="2"/>' +
+    '<text x="0" y="31" style="font-size:11px;fill:var(--muted)">' + (lo / 1e6).toFixed(dec) + ' Mb</text>' +
+    '<text x="' + PW + '" y="31" text-anchor="end" style="font-size:11px;fill:var(--muted)">' + (hi / 1e6).toFixed(dec) + ' Mb</text>';
 }
 function tickStep(span, plotW) {
   var raw = span / Math.max(2, Math.min(7, Math.floor((plotW || 900) / 115))), p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
@@ -555,6 +588,7 @@ function drawTrack() {
   box.innerHTML = '<svg class="track" width="' + W + '" height="' + H + '" role="img" aria-label="Genes around ' + esc(r[6]) + '">' + band + ticks + tr + gh +
     (hidden ? '<text x="' + M + '" y="' + (H - 4) + '" style="font-size:11px;fill:var(--muted)">' + hidden + ' more genes in this window are hidden. Zoom in to see them.</text>' : '') + '</svg>';
   $('winlab').textContent = D.chroms[c][0] + ':' + fmt(w.s) + '-' + fmt(w.e) + ' · ' + fmtLen(len);
+  drawChromFig(D, r, w);
   /* neighbor table */
   var rowsHtml = ids.map(function (gi) { return [gi, gap(r, D.rows[gi])]; }).sort(function (a, b) { return a[1] - b[1] || D.rows[a[0]][1] - D.rows[b[0]][1]; }).slice(0, 80)
     .map(function (x) {
